@@ -1,12 +1,21 @@
 import { and, eq } from "drizzle-orm";
+import {
+    calculateSessionScoreV2,
+    evaluateLetterFeedback,
+    LETTER_PENALTY,
+    type LetterFeedback,
+    normalizeSingleWord,
+    OPTIONS_PENALTY,
+    PHASE2_BONUS,
+} from "../../../utils/score";
 import type { Db, DbOrTx } from "../db";
 import {
     type BlankProgressState,
+    type ClientRealityCheck,
     dailyChallenges,
     type GameSessionItem,
     gameSessions,
     type HeadlineBlankItem,
-    type RealityCheckData,
     type UsedLifelines,
     user,
 } from "../schema";
@@ -16,18 +25,8 @@ import {
     evaluateTimeMachineEligibility,
     getUserWonDates,
 } from "./gamification";
-import { getSkopjeDateString, getStartOfWeekDateString } from "./util";
+import { getMkDateString, getStartOfWeekDateString } from "./util";
 
-export const MAX_SCORE = 1000;
-export const WRONG_PENALTY = 30;
-export const LETTER_PENALTY = 40;
-export const OPTIONS_PENALTY = 80;
-export const HINT_PENALTY = 0;
-
-export type LetterFeedbackStatus = "exact" | "misplaced" | "absent";
-export type LetterFeedback = { char: string; status: LetterFeedbackStatus };
-
-/** Client-side lifeline + game state for anonymous play. */
 export type AnonLifelines = Partial<UsedLifelines> & {
     wrongGuessesCount?: number;
     hintsUsedCount?: number;
@@ -45,7 +44,7 @@ export type ScoreTail = {
     sourceUrl?: string;
     originalTitle?: string;
     allAnswers?: Record<number, string>;
-    realityCheck?: RealityCheckData;
+    realityCheck?: ClientRealityCheck | null;
     techniqueId?: string | null;
 };
 
@@ -57,57 +56,6 @@ export type RealityCheckResult = {
     techniqueId: string | null;
     alreadyAnswered: boolean;
 };
-
-export function normalizeSingleWord(word: string): string {
-    const trimmed = word.trim().toLowerCase();
-    if (/\s/.test(trimmed)) return "";
-    return trimmed.replace(/[^\p{L}\p{N}-]/gu, "");
-}
-
-export function calculateSessionScoreV2(
-    wrongGuessesCount: number,
-    lettersRevealedCount: number,
-    optionsUnlockedCount: number,
-): number {
-    return Math.max(
-        0,
-        MAX_SCORE -
-            wrongGuessesCount * WRONG_PENALTY -
-            lettersRevealedCount * LETTER_PENALTY -
-            optionsUnlockedCount * OPTIONS_PENALTY,
-    );
-}
-
-export function evaluateLetterFeedback(
-    guess: string,
-    answer: string,
-): LetterFeedback[] {
-    const g = guess.trim().toLowerCase();
-    const a = answer.trim().toLowerCase();
-    const feedback: LetterFeedback[] = g
-        .split("")
-        .map((char) => ({ char, status: "absent" as const }));
-
-    const unaccounted: Record<string, number> = {};
-    for (let i = 0; i < a.length; i += 1) {
-        if (g[i] === a[i]) {
-            feedback[i].status = "exact";
-        } else {
-            unaccounted[a[i]] = (unaccounted[a[i]] ?? 0) + 1;
-        }
-    }
-
-    for (let i = 0; i < g.length; i += 1) {
-        if (feedback[i].status === "exact") continue;
-        const char = g[i];
-        if ((unaccounted[char] ?? 0) > 0) {
-            feedback[i].status = "misplaced";
-            unaccounted[char] -= 1;
-        }
-    }
-
-    return feedback;
-}
 
 type ChallengeRow = typeof dailyChallenges.$inferSelect;
 
@@ -144,15 +92,32 @@ function solvedFromProgress(
 
 function normalizeLifelines(
     lifelines?: Partial<UsedLifelines> | null,
-): UsedLifelines {
+): UsedLifelines & { eliminatedOptions: Record<string, string[]> } {
     return {
         revealedLetters: lifelines?.revealedLetters ?? {},
+        eliminatedOptions: lifelines?.eliminatedOptions ?? {},
         optionsUnlocked: lifelines?.optionsUnlocked ?? [],
         freeAssists: lifelines?.freeAssists ?? [],
     };
 }
 
-function countLifelines(lifelines: UsedLifelines) {
+function isDecoyGuess(
+    lifelines: UsedLifelines,
+    blank: HeadlineBlankItem,
+    normalizedGuess: string,
+): boolean {
+    const optionsActive =
+        lifelines.optionsUnlocked.includes(blank.index) ||
+        lifelines.freeAssists.includes(blank.index);
+    return (
+        optionsActive &&
+        (blank.decoys ?? []).some(
+            (d) => normalizeSingleWord(d) === normalizedGuess,
+        )
+    );
+}
+
+export function countLifelines(lifelines: UsedLifelines) {
     const letters = Object.values(lifelines.revealedLetters).reduce(
         (sum, positions) => sum + new Set(positions).size,
         0,
@@ -176,11 +141,14 @@ function buildScoreTail(
     hintsUsedCount: number,
     lifelines: UsedLifelines,
     score: number,
+    opts: { isFreePlay?: boolean; phase2Answered?: boolean } = {},
 ): ScoreTail {
     const counts = countLifelines(lifelines);
     const allSolved = challenge.blanks.every((b) => solved.has(b.index));
     const completed = allSolved || score === 0;
     const won = allSolved && score > 0;
+    const realityCheck = challenge.realityCheck;
+    const canPlayPhase2 = won && !opts.isFreePlay && realityCheck != null;
 
     return {
         score,
@@ -194,13 +162,23 @@ function buildScoreTail(
         originalTitle: completed ? challenge.originalTitle : undefined,
         allAnswers: completed ? toAnswerMap(challenge.blanks) : undefined,
         realityCheck: completed
-            ? (challenge.realityCheck ?? undefined)
+            ? canPlayPhase2
+                ? opts.phase2Answered
+                    ? realityCheck
+                    : {
+                          summaries: realityCheck.summaries,
+                          correctIndex: null,
+                      }
+                : null
             : undefined,
-        techniqueId: completed ? (challenge.techniqueId ?? null) : null,
+        techniqueId: completed
+            ? opts.phase2Answered
+                ? (challenge.techniqueId ?? null)
+                : null
+            : null,
     };
 }
 
-/** First position of the answer that is not whitespace and not revealed yet. */
 function firstUnrevealedPosition(answer: string, revealed: number[]): number {
     const revealedSet = new Set(revealed);
     for (let i = 0; i < answer.length; i += 1) {
@@ -210,7 +188,6 @@ function firstUnrevealedPosition(answer: string, revealed: number[]): number {
     return -1;
 }
 
-/** Deterministic shuffle (seeded LCG) so anon replay / SSR keeps the same order. */
 function seededShuffle<T>(items: T[], seed: number): T[] {
     const result = [...items];
     let state = seed >>> 0;
@@ -238,7 +215,7 @@ export async function handleGuessOrHint(
         .where(eq(dailyChallenges.id, params.challengeId));
 
     const blank = challenge?.blanks.find((b) => b.index === params.blankIndex);
-    if (!challenge || !blank || challenge.playDate > getSkopjeDateString()) {
+    if (!challenge || !blank || challenge.playDate > getMkDateString()) {
         return null;
     }
 
@@ -287,6 +264,13 @@ function handleAnonMove(
         (!alreadySolved && !correct ? 1 : 0);
     const hintsUsedCount = Math.max(0, anonState?.hintsUsedCount ?? 0);
 
+    if (!alreadySolved && !correct && isDecoyGuess(lifelines, blank, guess)) {
+        const key = String(blank.index);
+        const list = lifelines.eliminatedOptions[key] ?? [];
+        if (!list.includes(guess)) list.push(guess);
+        lifelines.eliminatedOptions[key] = list;
+    }
+
     if (correct) solvedSet.add(blank.index);
 
     const counts = countLifelines(lifelines);
@@ -316,6 +300,8 @@ function handleAnonMove(
                       normalizeSingleWord(blank.answer),
                   )
                 : undefined,
+        eliminatedOptions:
+            lifelines.eliminatedOptions[String(blank.index)] ?? [],
         ...tail,
     };
 }
@@ -350,6 +336,13 @@ function handleRegisteredMove(
         if (existing?.completed) {
             const counts = countLifelines(lifelines);
             const blankSolved = existingSolved.has(blank.index);
+            const won =
+                challenge.blanks.every((b) => existingSolved.has(b.index)) &&
+                existing.score > 0;
+            const phase2Answered = existing.realityChoiceIndex !== null;
+            const realityCheck = challenge.realityCheck;
+            const canPlayPhase2 =
+                won && !existing.isFreePlay && realityCheck != null;
             return {
                 correct: blankSolved,
                 blankIndex: blank.index,
@@ -368,19 +361,27 @@ function handleRegisteredMove(
                 lettersRevealedCount: counts.letters,
                 optionsUnlockedCount: counts.options,
                 completed: true,
-                won:
-                    challenge.blanks.every((b) =>
-                        existingSolved.has(b.index),
-                    ) && existing.score > 0,
+                won,
                 sourceUrl: challenge.sourceUrl,
                 originalTitle: challenge.originalTitle,
                 allAnswers: toAnswerMap(challenge.blanks),
-                realityCheck: challenge.realityCheck ?? undefined,
-                techniqueId: challenge.techniqueId ?? null,
+                realityCheck: canPlayPhase2
+                    ? phase2Answered
+                        ? realityCheck
+                        : {
+                              summaries: realityCheck.summaries,
+                              correctIndex: null,
+                          }
+                    : null,
+                techniqueId: phase2Answered
+                    ? (challenge.techniqueId ?? null)
+                    : null,
+                eliminatedOptions:
+                    lifelines.eliminatedOptions[String(blank.index)] ?? [],
             };
         }
 
-        const today = getSkopjeDateString();
+        const today = getMkDateString();
         const isPastDate = challenge.playDate < today;
 
         let isFreePlay = false;
@@ -423,6 +424,12 @@ function handleRegisteredMove(
                     guess,
                     normalizeSingleWord(blank.answer),
                 );
+                if (isDecoyGuess(lifelines, blank, guess)) {
+                    const key = String(blank.index);
+                    const list = lifelines.eliminatedOptions[key] ?? [];
+                    if (!list.includes(guess)) list.push(guess);
+                    lifelines.eliminatedOptions[key] = list;
+                }
             }
         }
 
@@ -435,20 +442,11 @@ function handleRegisteredMove(
             counts.options,
         );
         const solved = solvedFromProgress(progress);
-        const tail = buildScoreTail(
-            challenge,
-            solved,
-            wrongGuessesCount,
-            hintsUsedCount,
-            lifelines,
-            score,
-        );
+        const allSolved = challenge.blanks.every((b) => solved.has(b.index));
+        const willComplete = allSolved || score === 0;
+        const willWin = allSolved && score > 0;
 
-        if (tail.completed) {
-            revealCompletedProgress(challenge.blanks, progress);
-        }
-
-        if (tail.completed && tail.won && isTimeMachineSession) {
+        if (willComplete && willWin && isTimeMachineSession) {
             const finalTmCheck = await evaluateTimeMachineEligibility(
                 tx,
                 userId,
@@ -458,6 +456,21 @@ function handleRegisteredMove(
                 isTimeMachineSession = false;
                 isFreePlay = true;
             }
+        }
+
+        const phase2Answered = existing?.realityChoiceIndex != null;
+        const tail = buildScoreTail(
+            challenge,
+            solved,
+            wrongGuessesCount,
+            hintsUsedCount,
+            lifelines,
+            score,
+            { isFreePlay, phase2Answered },
+        );
+
+        if (tail.completed) {
+            revealCompletedProgress(challenge.blanks, progress);
         }
 
         await tx
@@ -470,7 +483,7 @@ function handleRegisteredMove(
                 wrongGuessesCount,
                 hintsUsedCount,
                 progress,
-                usedLifelines: existing?.usedLifelines ?? null,
+                usedLifelines: lifelines,
                 completed: tail.completed,
                 completedAt: tail.completed ? new Date() : null,
             })
@@ -481,7 +494,7 @@ function handleRegisteredMove(
                     wrongGuessesCount,
                     hintsUsedCount,
                     progress,
-                    usedLifelines: existing?.usedLifelines ?? null,
+                    usedLifelines: lifelines,
                     completed: tail.completed,
                     completedAt: tail.completed
                         ? new Date()
@@ -519,6 +532,8 @@ function handleRegisteredMove(
             revealedHint:
                 slot.hintUsed || tail.completed ? blank.hint : undefined,
             letterFeedback,
+            eliminatedOptions:
+                lifelines.eliminatedOptions[String(blank.index)] ?? [],
             ...tail,
         };
     });
@@ -531,6 +546,7 @@ function computeRevealLetter(
     solved: Set<number>,
     wrongGuessesCount: number,
     hintsUsedCount: number,
+    opts: { isFreePlay?: boolean; phase2Answered?: boolean } = {},
 ):
     | { error: string }
     | {
@@ -563,8 +579,11 @@ function computeRevealLetter(
     const nextLifelines: UsedLifelines = {
         revealedLetters: {
             ...lifelines.revealedLetters,
-            [blank.index]: [...alreadyRevealed, position].sort((a, b) => a - b),
+            [String(blank.index)]: [...alreadyRevealed, position].sort(
+                (a, b) => a - b,
+            ),
         },
+        eliminatedOptions: lifelines.eliminatedOptions,
         optionsUnlocked: lifelines.optionsUnlocked,
         freeAssists: lifelines.freeAssists,
     };
@@ -586,13 +605,13 @@ function computeRevealLetter(
             hintsUsedCount,
             nextLifelines,
             score,
+            opts,
         ),
     };
 }
 
-/** Deterministic option set for a blank, or null when there are not enough decoys. */
-function buildOptions(
-    challenge: ChallengeRow,
+export function buildOptions(
+    seed: number,
     blank: HeadlineBlankItem,
 ): string[] | null {
     const normalizedAnswer = normalizeSingleWord(blank.answer);
@@ -605,10 +624,7 @@ function buildOptions(
     );
     if (decoys.length < 3) return null;
 
-    return seededShuffle(
-        [blank.answer, ...decoys.slice(0, 3)],
-        challenge.id * 1000 + blank.index,
-    );
+    return seededShuffle([blank.answer, ...decoys.slice(0, 3)], seed);
 }
 
 function computeUnlockOptions(
@@ -619,6 +635,7 @@ function computeUnlockOptions(
     wrongGuessesCount: number,
     hintsUsedCount: number,
     freeAssist: boolean,
+    opts: { isFreePlay?: boolean; phase2Answered?: boolean } = {},
 ):
     | { error: string }
     | {
@@ -626,7 +643,7 @@ function computeUnlockOptions(
           nextLifelines: UsedLifelines;
           tail: ScoreTail;
       } {
-    const options = buildOptions(challenge, blank);
+    const options = buildOptions(challenge.id * 1000 + blank.index, blank);
     if (!options) {
         return { error: "Нема доволно валидни опции за овој збор." };
     }
@@ -638,7 +655,6 @@ function computeUnlockOptions(
         counts.options,
     );
 
-    // Idempotent re-fetch: already-unlocked options cost nothing (refresh-safe).
     if (
         lifelines.optionsUnlocked.includes(blank.index) ||
         lifelines.freeAssists.includes(blank.index)
@@ -653,6 +669,7 @@ function computeUnlockOptions(
                 hintsUsedCount,
                 lifelines,
                 currentScore,
+                opts,
             ),
         };
     }
@@ -667,15 +684,16 @@ function computeUnlockOptions(
         };
     }
 
-    // Free auto-assist is persisted separately so it survives a refresh uncosted.
     const nextLifelines: UsedLifelines = freeAssist
         ? {
               revealedLetters: lifelines.revealedLetters,
+              eliminatedOptions: lifelines.eliminatedOptions,
               optionsUnlocked: lifelines.optionsUnlocked,
               freeAssists: [...lifelines.freeAssists, blank.index],
           }
         : {
               revealedLetters: lifelines.revealedLetters,
+              eliminatedOptions: lifelines.eliminatedOptions,
               optionsUnlocked: [...lifelines.optionsUnlocked, blank.index],
               freeAssists: lifelines.freeAssists,
           };
@@ -696,6 +714,7 @@ function computeUnlockOptions(
             hintsUsedCount,
             nextLifelines,
             score,
+            opts,
         ),
     };
 }
@@ -712,10 +731,9 @@ async function persistLifelines(
         ? new Date()
         : (existing?.completedAt ?? null);
 
-    // A lifeline move on a past date must not mint a counted TM win for free.
     const isFreePlay = existing
         ? existing.isFreePlay
-        : challenge.playDate < getSkopjeDateString()
+        : challenge.playDate < getMkDateString()
           ? !(
                 await evaluateTimeMachineEligibility(
                     tx,
@@ -769,7 +787,7 @@ export async function revealLetter(
         .where(eq(dailyChallenges.id, params.challengeId));
 
     const blank = challenge?.blanks.find((b) => b.index === params.blankIndex);
-    if (!challenge || !blank || challenge.playDate > getSkopjeDateString()) {
+    if (!challenge || !blank || challenge.playDate > getMkDateString()) {
         return null;
     }
 
@@ -811,6 +829,10 @@ export async function revealLetter(
                 ),
             );
 
+        if (existing?.completed) {
+            return { error: "Оваа сесија е завршена." };
+        }
+
         const lifelines = normalizeLifelines(existing?.usedLifelines);
         const solved = solvedFromProgress(existing?.progress ?? {});
         const result = computeRevealLetter(
@@ -820,6 +842,10 @@ export async function revealLetter(
             solved,
             existing?.wrongGuessesCount ?? 0,
             existing?.hintsUsedCount ?? 0,
+            {
+                isFreePlay: existing?.isFreePlay ?? false,
+                phase2Answered: existing?.realityChoiceIndex != null,
+            },
         );
         if ("error" in result) return result;
 
@@ -856,12 +882,11 @@ export async function unlockOptions(
         .where(eq(dailyChallenges.id, params.challengeId));
 
     const blank = challenge?.blanks.find((b) => b.index === params.blankIndex);
-    if (!challenge || !blank || challenge.playDate > getSkopjeDateString()) {
+    if (!challenge || !blank || challenge.playDate > getMkDateString()) {
         return null;
     }
 
     if (!params.userId) {
-        // Anonymous trust model: honor the client's autoAssist flag; sync re-verifies.
         const lifelines = normalizeLifelines(params.anonState);
         const solved = new Set(params.anonState?.solvedIndices ?? []);
         const result = computeUnlockOptions(
@@ -899,9 +924,12 @@ export async function unlockOptions(
                 ),
             );
 
+        if (existing?.completed) {
+            return { error: "Оваа сесија е завршена." };
+        }
+
         const lifelines = normalizeLifelines(existing?.usedLifelines);
         const solved = solvedFromProgress(existing?.progress ?? {});
-        // Server-verified auto-assist: free only after 3 wrong attempts on this blank.
         const freeAssist =
             params.autoAssist === true &&
             (existing?.progress?.[blank.index]?.wrongAttempts ?? 0) >= 3;
@@ -913,6 +941,10 @@ export async function unlockOptions(
             existing?.wrongGuessesCount ?? 0,
             existing?.hintsUsedCount ?? 0,
             freeAssist,
+            {
+                isFreePlay: existing?.isFreePlay ?? false,
+                phase2Answered: existing?.realityChoiceIndex != null,
+            },
         );
         if ("error" in result) return result;
 
@@ -941,14 +973,18 @@ export async function submitRealityCheck(
         .from(dailyChallenges)
         .where(eq(dailyChallenges.id, params.challengeId));
 
-    if (!challenge || challenge.playDate > getSkopjeDateString()) return null;
+    if (!challenge || challenge.playDate > getMkDateString()) return null;
     const realityCheck = challenge.realityCheck;
     if (!realityCheck) {
         return { error: "Овој предизвик нема проверка на реалноста." };
     }
 
     const choiceIndex = params.choiceIndex;
-    if (!Number.isInteger(choiceIndex) || choiceIndex < 0 || choiceIndex > 2) {
+    if (
+        !Number.isInteger(choiceIndex) ||
+        choiceIndex < 0 ||
+        choiceIndex >= realityCheck.summaries.length
+    ) {
         return { error: "Невалиден одговор." };
     }
 
@@ -957,12 +993,7 @@ export async function submitRealityCheck(
     const techniqueId = challenge.techniqueId ?? null;
 
     if (!params.userId) {
-        return {
-            correct,
-            correctIndex,
-            techniqueId,
-            alreadyAnswered: false,
-        } satisfies RealityCheckResult;
+        return { error: "Дел 2 е достапен само за најавени корисници." };
     }
 
     const { userId } = params;
@@ -993,9 +1024,13 @@ export async function submitRealityCheck(
             } satisfies RealityCheckResult;
         }
 
-        if (!existing?.completed) {
+        if (
+            !existing?.completed ||
+            existing.isFreePlay ||
+            (existing.score ?? 0) <= 0
+        ) {
             return {
-                error: "Проверката на реалноста е достапна само по завршување на предизвикот.",
+                error: "Проверката на реалноста е достапна само по освоена прва фаза.",
             };
         }
 
@@ -1004,6 +1039,7 @@ export async function submitRealityCheck(
             .set({
                 realityChoiceIndex: choiceIndex,
                 realityCorrect: correct,
+                ...(correct ? { score: existing.score + PHASE2_BONUS } : {}),
             })
             .where(
                 and(
@@ -1016,7 +1052,7 @@ export async function submitRealityCheck(
             await tx
                 .update(user)
                 .set({
-                    totalPoints: u.totalPoints + 150,
+                    totalPoints: u.totalPoints + PHASE2_BONUS,
                     updatedAt: new Date(),
                 })
                 .where(eq(user.id, userId));
@@ -1039,10 +1075,9 @@ export async function syncAnonSessionToDb(
         challengeId: number;
         wrongGuessesCount: number;
         hintsUsedCount: number;
-        progress: Record<number, BlankProgressState>;
+        progress: Record<string, BlankProgressState>;
         usedLifelines?: UsedLifelines;
         freeAssists?: number[];
-        realityChoiceIndex?: number | null;
     },
 ) {
     const [challenge] = await db
@@ -1051,12 +1086,12 @@ export async function syncAnonSessionToDb(
         .where(eq(dailyChallenges.id, payload.challengeId));
     if (!challenge) return;
 
-    const today = getSkopjeDateString();
+    const today = getMkDateString();
     if (challenge.playDate !== today) return;
 
     const sanitizedProgress: Record<number, BlankProgressState> = {};
     for (const b of challenge.blanks) {
-        const clientSlot = payload.progress[b.index];
+        const clientSlot = payload.progress[String(b.index)];
         const isActuallySolved =
             Boolean(clientSlot?.solved) &&
             normalizeSingleWord(clientSlot?.revealedAnswer ?? "") ===
@@ -1071,16 +1106,20 @@ export async function syncAnonSessionToDb(
         };
     }
 
-    // Re-derive revealed positions/chars server-side; never trust client chars.
-    const usedLifelines: UsedLifelines = {
+    const usedLifelines: UsedLifelines & {
+        eliminatedOptions: Record<string, string[]>;
+    } = {
         revealedLetters: {},
+        eliminatedOptions: {},
         optionsUnlocked: [],
         freeAssists: [],
     };
     for (const blankItem of challenge.blanks) {
         const positions = Array.from(
             new Set(
-                payload.usedLifelines?.revealedLetters?.[blankItem.index] ?? [],
+                payload.usedLifelines?.revealedLetters?.[
+                    String(blankItem.index)
+                ] ?? [],
             ),
         )
             .filter(
@@ -1091,7 +1130,7 @@ export async function syncAnonSessionToDb(
             )
             .sort((a, b) => a - b);
         if (positions.length > 0) {
-            usedLifelines.revealedLetters[blankItem.index] = positions;
+            usedLifelines.revealedLetters[String(blankItem.index)] = positions;
         }
     }
     const unlockable = new Set(
@@ -1103,8 +1142,6 @@ export async function syncAnonSessionToDb(
         new Set(payload.usedLifelines?.optionsUnlocked ?? []),
     ).filter((index) => unlockable.has(index));
 
-    // Free auto-assist claims are only honored when the sanitized progress
-    // proves the player was stuck on an unlockable blank; never charged.
     usedLifelines.freeAssists = Array.from(
         new Set(payload.freeAssists ?? []),
     ).filter(
@@ -1112,6 +1149,28 @@ export async function syncAnonSessionToDb(
             unlockable.has(index) &&
             (sanitizedProgress[index]?.wrongAttempts ?? 0) >= 3,
     );
+
+    for (const blankItem of challenge.blanks) {
+        const optionsActive =
+            usedLifelines.optionsUnlocked.includes(blankItem.index) ||
+            usedLifelines.freeAssists.includes(blankItem.index);
+        if (!optionsActive) continue;
+        const validDecoys = new Set(
+            (blankItem.decoys ?? []).map((d) => normalizeSingleWord(d)),
+        );
+        const list = Array.from(
+            new Set(
+                payload.usedLifelines?.eliminatedOptions?.[
+                    String(blankItem.index)
+                ] ?? [],
+            ),
+        )
+            .map((s) => normalizeSingleWord(String(s ?? "")))
+            .filter((s) => s.length > 0 && validDecoys.has(s));
+        if (list.length > 0) {
+            usedLifelines.eliminatedOptions[String(blankItem.index)] = list;
+        }
+    }
 
     const minWrongFromSlots = Object.values(sanitizedProgress).reduce(
         (sum, s) => sum + s.wrongAttempts,
@@ -1146,21 +1205,13 @@ export async function syncAnonSessionToDb(
         revealCompletedProgress(challenge.blanks, sanitizedProgress);
     }
 
-    const realityCheck = challenge.realityCheck;
-    const realityChoiceIndex =
-        typeof payload.realityChoiceIndex === "number" &&
-        Number.isInteger(payload.realityChoiceIndex) &&
-        payload.realityChoiceIndex >= 0 &&
-        payload.realityChoiceIndex <= 2
-            ? payload.realityChoiceIndex
-            : null;
-    const hasValidRealityChoice =
-        realityCheck != null && realityChoiceIndex !== null;
-    const realityCorrect = hasValidRealityChoice
-        ? realityChoiceIndex === realityCheck.correctIndex
-        : false;
-
     await db.transaction(async (tx) => {
+        await tx
+            .select({ id: user.id })
+            .from(user)
+            .where(eq(user.id, userId))
+            .for("update");
+
         const inserted = await tx
             .insert(gameSessions)
             .values({
@@ -1174,8 +1225,6 @@ export async function syncAnonSessionToDb(
                 usedLifelines,
                 completed,
                 completedAt: completed ? new Date() : null,
-                realityChoiceIndex,
-                realityCorrect: hasValidRealityChoice ? realityCorrect : null,
             })
             .onConflictDoNothing()
             .returning({ id: gameSessions.id });
@@ -1193,23 +1242,14 @@ export async function syncAnonSessionToDb(
             if (!hasAnyLifeline(usedLifelines)) {
                 await awardBadgeByName(tx, userId, "Без помош");
             }
-        }
-
-        if (hasValidRealityChoice && realityCorrect) {
-            const [u] = await tx
-                .select({ totalPoints: user.totalPoints })
-                .from(user)
-                .where(eq(user.id, userId));
-            if (u) {
-                await tx
-                    .update(user)
-                    .set({
-                        totalPoints: u.totalPoints + 150,
-                        updatedAt: new Date(),
-                    })
-                    .where(eq(user.id, userId));
+            const weekStart = getStartOfWeekDateString();
+            const wonDates = await getUserWonDates(tx, userId);
+            const winsThisWeek = Array.from(wonDates).filter(
+                (d) => d >= weekStart,
+            ).length;
+            if (winsThisWeek >= 5) {
+                await awardBadgeByName(tx, userId, "Неделен херој");
             }
-            await awardBadgeByName(tx, userId, "Факт-чекер");
         }
     });
 }

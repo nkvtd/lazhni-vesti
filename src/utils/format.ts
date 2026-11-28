@@ -19,12 +19,30 @@ export function formatMkDate(dateStr: string): string {
     return `${d} ${MONTHS_MK[m - 1]} ${y}`;
 }
 
-/** "21.11.2026" — UTC-deterministic (SSR/hydration-safe) for ISO timestamps. */
-export function formatIsoDate(iso: string | Date): string {
-    return new Intl.DateTimeFormat("mk-MK", {
-        day: "2-digit",
-        month: "2-digit",
+function tzParts(date: Date, timeZone: string): Record<string, string> {
+    const parts: Record<string, string> = {};
+    for (const p of new Intl.DateTimeFormat("en-CA", {
+        timeZone,
+        hourCycle: "h23",
         year: "numeric",
-        timeZone: "UTC",
-    }).format(typeof iso === "string" ? new Date(iso) : iso);
+        month: "2-digit",
+        day: "2-digit",
+        hour: "2-digit",
+        minute: "2-digit",
+    }).formatToParts(date)) {
+        parts[p.type] = p.value;
+    }
+    return parts;
+}
+
+export function formatIsoDate(iso: string | Date): string {
+    const d = typeof iso === "string" ? new Date(iso) : iso;
+    const p = tzParts(d, "UTC");
+    return `${p.day}.${p.month}.${p.year} г.`;
+}
+
+export function formatMkDateTime(iso: string | Date): string {
+    const d = typeof iso === "string" ? new Date(iso) : iso;
+    const p = tzParts(d, "Europe/Skopje");
+    return `${p.day}.${p.month}.${p.year} г., ${p.hour}:${p.minute}`;
 }

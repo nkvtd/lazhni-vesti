@@ -36,6 +36,8 @@ let hideTimer: ReturnType<typeof setTimeout> | undefined;
 let fadeTimer: ReturnType<typeof setTimeout> | undefined;
 
 onMounted(() => {
+    if (sessionStorage.getItem("lv_loaded") === "1") return;
+    sessionStorage.setItem("lv_loaded", "1");
     visible.value = true;
     hideTimer = setTimeout(() => {
         fading.value = true;

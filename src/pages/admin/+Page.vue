@@ -67,6 +67,59 @@
     </ul>
   </section>
 
+  <section class="mt-10">
+    <h2 class="border-b-2 border-ink pb-1 font-display text-xl font-bold">Неделни натпревари</h2>
+
+    <div class="card mt-4 space-y-3 p-4">
+      <div>
+        <label class="label" for="contest-title">Наслов</label>
+        <input id="contest-title" v-model="contestForm.title" type="text" class="input" placeholder="Натпревар на неделата" />
+      </div>
+      <div class="grid gap-3 sm:grid-cols-3">
+        <div>
+          <label class="label" for="contest-start">Почеток</label>
+          <input id="contest-start" v-model="contestForm.startsAt" type="datetime-local" class="input" />
+        </div>
+        <div>
+          <label class="label" for="contest-end">Крај</label>
+          <input id="contest-end" v-model="contestForm.endsAt" type="datetime-local" class="input" />
+        </div>
+        <div>
+          <label class="label" for="contest-duration">Времетраење (s)</label>
+          <input id="contest-duration" v-model.number="contestForm.durationSeconds" type="number" min="60" step="60" class="input" />
+        </div>
+      </div>
+      <div>
+        <p class="label">Наслови (2–5)</p>
+        <ul v-if="eligibleStaged.length" class="max-h-64 space-y-1 overflow-y-auto rounded-md border border-ink/10 p-2">
+          <li v-for="a in eligibleStaged" :key="a.id">
+            <label class="flex items-start gap-2 text-sm text-ink">
+              <input v-model="contestForm.articleIds" type="checkbox" :value="a.id" class="mt-0.5" />
+              <span class="min-w-0">
+                <span class="block truncate font-medium">{{ a.originalTitle }}</span>
+                <span class="block text-xs text-ink-soft">{{ a.sourceName }}</span>
+              </span>
+            </label>
+          </li>
+        </ul>
+        <p v-else class="text-sm text-ink-soft">Нема вести со валиден AI предлог.</p>
+      </div>
+      <p v-if="contestError" role="alert" class="text-sm font-medium text-wrong">{{ contestError }}</p>
+      <p v-if="contestNotice" class="text-sm text-accent-strong">{{ contestNotice }}</p>
+      <button type="button" class="btn btn-primary btn-sm" :disabled="contestBusy" @click="publishContest">Објави натпревар</button>
+    </div>
+
+    <ul v-if="contests.length" class="mt-4 divide-y divide-ink/10 rounded-lg border border-ink/10 bg-card shadow-sm">
+      <li v-for="c in contests" :key="c.id" class="flex flex-wrap items-center justify-between gap-2 px-4 py-2 text-sm">
+        <span class="min-w-0">
+          <span class="block truncate font-medium text-ink">{{ c.title }}</span>
+          <span class="block text-xs text-ink-soft">{{ formatMkDateTime(c.startsAt) }} → {{ formatMkDateTime(c.endsAt) }}</span>
+        </span>
+        <span class="chip shrink-0">{{ c.durationSeconds }}s · {{ c.roundsCount }} наслови</span>
+      </li>
+    </ul>
+  </section>
+
   <ChallengeEditorModal
     :article="editorArticle"
     :today="data.today"
@@ -79,16 +132,17 @@
 
 <script setup lang="ts">
 import { useData } from "vike-vue/useData";
-import { onBeforeUnmount, ref, watch } from "vue";
+import { computed, onBeforeUnmount, ref, watch } from "vue";
 // biome-ignore lint/correctness/noUnusedImports: used in <template> only
 import ChallengeEditorModal from "../../components/admin/ChallengeEditorModal.vue";
 // biome-ignore lint/correctness/noUnusedImports: used in <template> only
 import StagedArticleRow from "../../components/admin/StagedArticleRow.vue";
 import { errMessage } from "../../utils/error";
 // biome-ignore lint/correctness/noUnusedImports: used in <template> only
-import { formatMkDate } from "../../utils/format";
+import { formatMkDate, formatMkDateTime } from "../../utils/format";
 import type { Data } from "./+data";
 import {
+    onCreateWeeklyContest,
     onDeleteStagedArticle,
     onSearchStagedArticles,
     onTriggerScrape,
@@ -100,6 +154,7 @@ type Upcoming = Data["upcomingChallenges"][number];
 const data = useData<Data>();
 const staged = ref<Staged[]>(data.stagedArticles);
 const upcoming = ref<Upcoming[]>(data.upcomingChallenges);
+const contests = ref<Data["contests"]>(data.contests);
 const searchQuery = ref("");
 const pageError = ref<string | null>(null);
 const scrapeBusy = ref(false);
@@ -107,6 +162,23 @@ const actionBusy = ref(false);
 const scrapeNotice = ref<string | null>(null);
 const editorOpen = ref(false);
 const editorArticle = ref<Staged | null>(null);
+
+const contestForm = ref({
+    title: "",
+    startsAt: "",
+    endsAt: "",
+    durationSeconds: 600,
+    articleIds: [] as number[],
+});
+const contestBusy = ref(false);
+const contestError = ref<string | null>(null);
+const contestNotice = ref<string | null>(null);
+
+const eligibleStaged = computed(() =>
+    staged.value.filter(
+        (a) => a.aiSuggestion?.templateTitle && a.aiSuggestion.blanks?.length,
+    ),
+);
 
 let searchTimer: ReturnType<typeof setTimeout> | undefined;
 let noticeTimer: ReturnType<typeof setTimeout> | undefined;
@@ -185,6 +257,48 @@ function onEditorPublished(challenge: Upcoming) {
         staged.value = staged.value.filter(
             (a) => a.id !== challenge.stagedArticleId,
         );
+    }
+}
+
+async function publishContest() {
+    contestError.value = null;
+    contestNotice.value = null;
+    if (!contestForm.value.startsAt || !contestForm.value.endsAt) {
+        contestError.value = "Внесете почеток и крај на натпреварот.";
+        return;
+    }
+    if (
+        contestForm.value.articleIds.length < 2 ||
+        contestForm.value.articleIds.length > 5
+    ) {
+        contestError.value = "Изберете 2–5 наслови.";
+        return;
+    }
+    contestBusy.value = true;
+    try {
+        const created = await onCreateWeeklyContest({
+            title: contestForm.value.title,
+            startsAt: new Date(contestForm.value.startsAt).toISOString(),
+            endsAt: new Date(contestForm.value.endsAt).toISOString(),
+            durationSeconds: Number(contestForm.value.durationSeconds) || 600,
+            articleIds: contestForm.value.articleIds,
+        });
+        contests.value = [
+            { ...created, roundsCount: created.rounds.length },
+            ...contests.value,
+        ];
+        contestNotice.value = "Натпреварот е објавен.";
+        contestForm.value = {
+            title: "",
+            startsAt: "",
+            endsAt: "",
+            durationSeconds: 600,
+            articleIds: [],
+        };
+    } catch (e) {
+        contestError.value = errMessage(e);
+    } finally {
+        contestBusy.value = false;
     }
 }
 

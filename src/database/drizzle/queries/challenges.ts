@@ -6,11 +6,12 @@ import {
     timeMachineLogs,
     user,
 } from "../schema";
+import { buildOptions } from "./gameplay";
 import {
     checkTimeMachineEligibilityPure,
     evaluateTimeMachineEligibility,
 } from "./gamification";
-import { getSkopjeDateString, getStartOfMonth } from "./util";
+import { getMkDateString, getStartOfMonth } from "./util";
 
 export async function getChallengeForClient(
     db: Db,
@@ -36,7 +37,7 @@ export async function getChallengeForClient(
               )
         : [null];
 
-    const today = getSkopjeDateString();
+    const today = getMkDateString();
     const completed = session?.completed ?? false;
     const isPastDate = playDate < today;
 
@@ -65,6 +66,9 @@ export async function getChallengeForClient(
             (b) => session?.progress?.[b.index]?.solved === true,
         ) &&
         (session?.score ?? 0) > 0;
+    const phase2Answered = session?.realityChoiceIndex != null;
+    const realityCheck = challenge.realityCheck;
+    const canPlayPhase2 = won && !isFreePlay && realityCheck != null;
 
     return {
         id: challenge.id,
@@ -74,8 +78,21 @@ export async function getChallengeForClient(
         eventContext: challenge.eventContext ?? null,
         sourceUrl: completed ? challenge.sourceUrl : undefined,
         originalTitle: completed ? challenge.originalTitle : undefined,
-        techniqueId: completed ? (challenge.techniqueId ?? null) : undefined,
-        realityCheck: completed ? (challenge.realityCheck ?? null) : undefined,
+        techniqueId: completed
+            ? phase2Answered
+                ? (challenge.techniqueId ?? null)
+                : null
+            : undefined,
+        realityCheck: completed
+            ? canPlayPhase2
+                ? phase2Answered
+                    ? realityCheck
+                    : {
+                          summaries: realityCheck.summaries,
+                          correctIndex: null,
+                      }
+                : null
+            : undefined,
         realityChoiceIndex: completed
             ? (session?.realityChoiceIndex ?? null)
             : null,
@@ -83,11 +100,9 @@ export async function getChallengeForClient(
         isFreePlay,
         canUseTimeMachine,
         timeMachineReason,
-        score: session?.score ?? 1000,
+        score: session?.score ?? 850,
         wrongGuessesCount: session?.wrongGuessesCount ?? 0,
         hintsUsedCount: session?.hintsUsedCount ?? 0,
-        // Paid unlocks only — free auto-assists are reported separately so the
-        // client can charge −80 per paid option without inflating the penalty.
         usedLifelinesOptions: session?.usedLifelines?.optionsUnlocked ?? [],
         usedLifelinesFreeAssists: session?.usedLifelines?.freeAssists ?? [],
         completed,
@@ -108,7 +123,11 @@ export async function getChallengeForClient(
                 revealedHint: hintUsed || completed ? b.hint : undefined,
                 answerLength: b.answer.trim().length,
                 hint: b.hint,
-                hasDecoys: (b.decoys?.length ?? 0) > 0,
+                hasDecoys: buildOptions(0, b) !== null,
+                eliminatedOptions:
+                    session?.usedLifelines?.eliminatedOptions?.[
+                        String(b.index)
+                    ] ?? [],
                 revealedLetters: revealed
                     .filter(
                         (position) =>
@@ -126,7 +145,7 @@ export async function getChallengeForClient(
 }
 
 export async function getTodayCommunityStats(db: Db) {
-    const today = getSkopjeDateString();
+    const today = getMkDateString();
     const [challenge] = await db
         .select({ id: dailyChallenges.id })
         .from(dailyChallenges)
@@ -144,9 +163,8 @@ export async function getTodayCommunityStats(db: Db) {
         .where(eq(gameSessions.challengeId, challenge.id));
 
     const completedSessions = sessions.filter(
-        (s) => s.completed && !s.isFreePlay,
+        (s) => s.completed && !s.isFreePlay && s.score > 0,
     );
-    // слободните игри не се бројат во стапката
     const totalSessions = sessions.filter((s) => !s.isFreePlay).length;
     const solveRate =
         totalSessions > 0
@@ -173,7 +191,7 @@ export async function getArchiveChallenges(
     userId?: string,
     limit = 60,
 ) {
-    const today = getSkopjeDateString();
+    const today = getMkDateString();
     const challenges = await db
         .select()
         .from(dailyChallenges)

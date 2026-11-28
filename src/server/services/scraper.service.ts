@@ -8,6 +8,30 @@ export type FeedConfig = {
     jsonMap?: (data: unknown) => Array<{ title: string; url: string }>;
 };
 
+const MIN_BODY_LENGTH = 250;
+
+const SOCIAL_HOSTS = [
+    "facebook.com",
+    "fb.com",
+    "fb.me",
+    "twitter.com",
+    "x.com",
+    "instagram.com",
+    "youtube.com",
+    "youtu.be",
+    "t.me",
+    "telegram.me",
+    "whatsapp.com",
+    "play.google.com",
+    "apps.apple.com",
+    "itunes.apple.com",
+    "google.com",
+    "fonts.googleapis.com",
+    "fonts.gstatic.com",
+    "doubleclick.net",
+    "googlesyndication.com",
+];
+
 const KEYWORDS = [
     "украде",
     "краде",
@@ -110,6 +134,7 @@ export class ScraperService {
                 originalTitle: string;
                 sourceUrl: string;
                 articleExcerpt: string | null;
+                articleBody: string | null;
                 matchedKeywords: string[];
             }> = [];
 
@@ -130,6 +155,7 @@ export class ScraperService {
                                 originalTitle: item.title,
                                 sourceUrl: item.url,
                                 articleExcerpt: item.excerpt ?? null,
+                                articleBody: null,
                                 matchedKeywords: hits,
                             });
                         }
@@ -143,6 +169,37 @@ export class ScraperService {
             }
 
             if (matched.length === 0) return { inserted: 0 };
+
+            let cursor = 0;
+            const worker = async () => {
+                while (cursor < matched.length) {
+                    const item = matched[cursor++];
+                    try {
+                        if (this.isTimeMkCluster(item.sourceUrl)) {
+                            const portal = await this.resolvePortal(
+                                item.sourceUrl,
+                            );
+                            if (portal) {
+                                item.sourceName = portal.sourceName;
+                                item.sourceUrl = portal.sourceUrl;
+                            }
+                        }
+                        if (!this.isTimeMkCluster(item.sourceUrl)) {
+                            item.articleBody = await this.fetchArticleBody(
+                                item.sourceUrl,
+                            );
+                        }
+                    } catch (err) {
+                        console.warn(
+                            `[scraper] enrichment failed for ${item.sourceUrl}:`,
+                            err,
+                        );
+                    }
+                }
+            };
+            await Promise.all(
+                Array.from({ length: Math.min(3, matched.length) }, worker),
+            );
 
             const inserted = await this.db
                 .insert(stagedArticles)
@@ -191,9 +248,7 @@ export class ScraperService {
                     title: this.cleanXml(title),
                     url: this.cleanXml(link),
                     excerpt: description
-                        ? this.cleanXml(description)
-                              .replace(/\s+/g, " ")
-                              .slice(0, 400)
+                        ? this.cleanXml(description).slice(0, 400)
                         : undefined,
                 },
             ];
@@ -203,10 +258,106 @@ export class ScraperService {
     private cleanXml(str: string): string {
         return str
             .replace(/<!\[CDATA\[([\s\S]*?)\]\]>/gi, "$1")
+            .replace(/&lt;/g, "<")
+            .replace(/&gt;/g, ">")
+            .replace(/<[^>]*>/g, " ")
+            .replace(/&nbsp;/g, " ")
             .replace(/&quot;/g, '"')
             .replace(/&#039;|&apos;/g, "'")
             .replace(/&amp;/g, "&")
+            .replace(/\s+/g, " ")
             .replace(/\s+\|\s+[^|]+$/, "")
             .trim();
+    }
+
+    private isTimeMkCluster(url: string): boolean {
+        return /^https?:\/\/([^/]+\.)?time\.mk\/c\//i.test(url);
+    }
+
+    private async resolvePortal(
+        clusterUrl: string,
+    ): Promise<{ sourceName: string; sourceUrl: string } | null> {
+        try {
+            const res = await fetch(clusterUrl, {
+                signal: AbortSignal.timeout(8_000),
+            });
+            if (!res.ok) return null;
+            const html = await res.text();
+
+            const hash = html.match(
+                /href=["'](?:[^"']*\/)?r\/c\/([0-9a-f]+)\/?["']/i,
+            )?.[1];
+            if (!hash) return null;
+
+            const hop = await fetch(`https://time.mk/r/c/${hash}/`, {
+                redirect: "manual",
+                signal: AbortSignal.timeout(8_000),
+                headers: { referer: "https://time.mk/", accept: "text/html" },
+            });
+            if (hop.status < 300 || hop.status >= 400) return null;
+            const location = hop.headers.get("location");
+            return location ? this.portalFromHref(location) : null;
+        } catch (err) {
+            console.warn(
+                `[scraper] portal resolution failed for ${clusterUrl}:`,
+                err,
+            );
+            return null;
+        }
+    }
+
+    private portalFromHref(
+        href: string,
+    ): { sourceName: string; sourceUrl: string } | null {
+        let candidate: URL;
+        try {
+            candidate = new URL(href, "https://time.mk/");
+        } catch {
+            return null;
+        }
+        if (candidate.protocol !== "http:" && candidate.protocol !== "https:") {
+            return null;
+        }
+        const host = candidate.hostname.toLowerCase();
+        if (host === "time.mk" || host.endsWith(".time.mk")) return null;
+        if (SOCIAL_HOSTS.some((s) => host === s || host.endsWith(`.${s}`))) {
+            return null;
+        }
+        if (
+            /\.(jpe?g|png|gif|webp|svg|css|js|ico|mp4)(\?|$)/i.test(
+                candidate.pathname,
+            )
+        ) {
+            return null;
+        }
+
+        const name = host.replace(/^www\./, "");
+        return {
+            sourceName: name.charAt(0).toUpperCase() + name.slice(1),
+            sourceUrl: candidate.href,
+        };
+    }
+
+    private async fetchArticleBody(url: string): Promise<string | null> {
+        try {
+            const res = await fetch(url, {
+                signal: AbortSignal.timeout(8_000),
+            });
+            if (!res.ok) return null;
+            if (!res.headers.get("content-type")?.includes("text/html")) {
+                return null;
+            }
+            const html = await res.text();
+            const text = this.cleanXml(
+                html.replace(
+                    /<(script|style|noscript|nav|footer|header)[\s>][\s\S]*?<\/\1\s*>/gi,
+                    " ",
+                ),
+            );
+            if (text.length < MIN_BODY_LENGTH) return null;
+            return text.slice(0, 3500);
+        } catch {
+            return null;
+        }
     }
 }

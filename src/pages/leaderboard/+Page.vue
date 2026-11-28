@@ -62,7 +62,7 @@
           </span>
           <span class="flex shrink-0 items-center gap-2 text-xs text-ink-soft">
             <span class="chip border-ink bg-amber-400 font-bold text-ink"><span class="font-display tabular-nums">{{ row.score }}</span> п.</span>
-            <span class="hidden sm:inline">{{ row.wrongGuessesCount }} грешки · {{ row.hintsUsedCount }} хинтови</span>
+            <span class="hidden sm:inline">{{ row.wrongGuessesCount }} грешки · {{ row.lifelinesUsedCount }} помош(и)</span>
           </span>
         </li>
       </ol>
@@ -95,7 +95,7 @@
         </span>
         <span class="flex shrink-0 items-center gap-2">
           <span class="chip border-ink bg-amber-400 font-bold text-ink"><span class="font-display tabular-nums">{{ row.weeklyPoints }}</span> п.</span>
-          <span class="chip">{{ row.wins }} победа</span>
+          <span class="chip">{{ row.wins }} {{ row.wins === 1 ? "победа" : "победи" }}</span>
         </span>
       </li>
     </ol>

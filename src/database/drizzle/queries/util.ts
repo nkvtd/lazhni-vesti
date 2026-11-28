@@ -1,5 +1,15 @@
-export function getSkopjeDateString(date = new Date()): string {
-    return date.toLocaleDateString("en-CA", { timeZone: "Europe/Skopje" });
+export function getMkDateString(date: Date = new Date()): string {
+    const parts: Record<string, string> = {};
+    for (const p of new Intl.DateTimeFormat("en-CA", {
+        timeZone: "Europe/Skopje",
+        hourCycle: "h23",
+        year: "numeric",
+        month: "2-digit",
+        day: "2-digit",
+    }).formatToParts(date)) {
+        parts[p.type] = p.value;
+    }
+    return `${parts.year}-${parts.month}-${parts.day}`;
 }
 
 export function isValidDateString(value: string): boolean {
@@ -7,15 +17,13 @@ export function isValidDateString(value: string): boolean {
 }
 
 export function getStartOfMonth(date = new Date()): Date {
-    const [year, month] = getSkopjeDateString(date).split("-").map(Number);
+    const [year, month] = getMkDateString(date).split("-").map(Number);
     return new Date(Date.UTC(year, month - 1, 1));
 }
 
-/** Monday of the current week (Europe/Skopje) as `YYYY-MM-DD`. */
 export function getStartOfWeekDateString(date = new Date()): string {
-    const today = getSkopjeDateString(date);
+    const today = getMkDateString(date);
     const monday = new Date(`${today}T00:00:00Z`);
-    // getUTCDay: 0 = Sunday .. 6 = Saturday
     monday.setUTCDate(monday.getUTCDate() - ((monday.getUTCDay() + 6) % 7));
     return monday.toISOString().slice(0, 10);
 }

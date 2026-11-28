@@ -15,23 +15,25 @@ export const stagedStatusEnum = pgEnum("staged_status", [
     "rejected",
 ]);
 
-export type RealityCheckData = {
-    summaries: [string, string, string];
-    correctIndex: number; // 0..2 — the FACTUAL summary
+export type RealityCheckData = { summaries: string[]; correctIndex: number };
+
+export type ClientRealityCheck = {
+    summaries: string[];
+    correctIndex: number | null;
 };
 
 export type HeadlineBlankItem = {
     index: number;
     answer: string;
     hint: string;
-    decoys?: string[]; // exactly 3, single words, for the "4 опции" lifeline
+    decoys?: string[];
 };
 
 export type AiHeadlineProposal = {
     templateTitle: string;
     blanks: HeadlineBlankItem[];
-    eventContext?: string; // spoiler-free context for "Што се случи?"
-    techniqueId?: string; // one of MEDIA_TECHNIQUES ids
+    eventContext?: string;
+    techniqueId?: string;
     realityCheck?: RealityCheckData;
 };
 
@@ -48,6 +50,7 @@ export const stagedArticles = pgTable("staged_articles", {
         .$type<AiHeadlineProposal | null>()
         .default(null),
     articleExcerpt: text("article_excerpt"),
+    articleBody: text("article_body"),
     status: stagedStatusEnum("status").default("pending").notNull(),
     playDate: date("play_date"),
     publishedAt: timestamp("published_at", { withTimezone: true }),

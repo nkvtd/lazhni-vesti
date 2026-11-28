@@ -22,11 +22,15 @@
             <label class="label" for="editor-excerpt">Исечок од текстот</label>
             <textarea id="editor-excerpt" v-model="articleExcerpt" class="input" rows="2" placeholder="Незадолжително — краток исечок за AI" />
           </div>
+          <details class="sm:col-span-2">
+            <summary class="label cursor-pointer">Целосен текст од веста (за AI)</summary>
+            <textarea v-model="articleBody" class="input mt-2" rows="4" placeholder="Незадолжително — целосен текст; AI го користи како фактичка основа" />
+          </details>
 
           <p class="mt-2 text-xs font-semibold uppercase tracking-[0.15em] text-ink-soft sm:col-span-2">Шаблон и зборови</p>
           <div class="sm:col-span-2">
             <label class="label" for="editor-template">Шаблон на наслов</label>
-            <input id="editor-template" v-model="templateTitle" class="input" aria-label="Шаблон на наслов" />
+            <input id="editor-template" ref="templateField" v-model="templateTitle" class="input" aria-label="Шаблон на наслов" />
             <p v-pre class="mt-1 text-xs text-ink-soft">Користете {{0}}, {{1}} … за празни места.</p>
           </div>
 
@@ -67,7 +71,7 @@
                   :key="d"
                   v-model="blank.decoys[d]"
                   class="input max-w-[8rem]"
-                  :placeholder="`Дека ${d + 1}`"
+                  :placeholder="`Мамец ${d + 1}`"
                   :aria-label="`Мамец ${d + 1} за збор ${i + 1}`"
                 />
               </div>
@@ -102,7 +106,7 @@
             <fieldset class="mt-2">
               <legend class="label">Точен одговор</legend>
               <div class="flex gap-4">
-                <label v-for="i in 3" :key="i" class="flex items-center gap-1.5 text-sm">
+                <label v-for="i in 4" :key="i" class="flex items-center gap-1.5 text-sm">
                   <input v-model.number="realityCorrectIndex" type="radio" name="reality-correct" :value="i - 1" />
                   Опис {{ i }}
                 </label>
@@ -172,18 +176,20 @@ const originalTitle = ref("");
 const sourceName = ref("");
 const sourceUrl = ref("");
 const articleExcerpt = ref("");
+const articleBody = ref("");
 const playDate = ref("");
 const templateTitle = ref("");
 const blanks = ref<BlankDraft[]>([]);
 const eventContext = ref("");
 const techniqueId = ref("");
-const realitySummaries = ref<string[]>(["", "", ""]);
+const realitySummaries = ref<string[]>(["", "", "", ""]);
 const realityCorrectIndex = ref(0);
 const error = ref<string | null>(null);
 const aiBusy = ref(false);
 const saveBusy = ref(false);
 const publishBusy = ref(false);
 const firstField = ref<HTMLInputElement | null>(null);
+const templateField = ref<HTMLInputElement | null>(null);
 
 const anyBusy = computed(
     () => aiBusy.value || saveBusy.value || publishBusy.value,
@@ -199,6 +205,7 @@ watch(
         sourceName.value = a?.sourceName ?? "";
         sourceUrl.value = a?.sourceUrl ?? "";
         articleExcerpt.value = a?.articleExcerpt ?? "";
+        articleBody.value = a?.articleBody ?? "";
         playDate.value = a?.playDate ?? "";
         templateTitle.value =
             suggestion?.templateTitle || a?.originalTitle || "";
@@ -212,12 +219,14 @@ watch(
         eventContext.value = suggestion?.eventContext ?? "";
         techniqueId.value = suggestion?.techniqueId ?? "";
         realitySummaries.value = suggestion?.realityCheck
-            ? [...suggestion.realityCheck.summaries]
-            : ["", "", ""];
+            ? [...suggestion.realityCheck.summaries, "", "", "", ""].slice(0, 4)
+            : ["", "", "", ""];
         realityCorrectIndex.value = suggestion?.realityCheck?.correctIndex ?? 0;
         error.value = null;
         // biome-ignore lint/style/useVueNextTickPromise: callback form keeps focus logic local
-        nextTick(() => firstField.value?.focus());
+        nextTick(() =>
+            (props.article ? templateField.value : firstField.value)?.focus(),
+        );
     },
     { immediate: true },
 );
@@ -249,6 +258,7 @@ async function generateAi() {
             props.article?.id,
             originalTitle.value,
             articleExcerpt.value,
+            articleBody.value,
         );
         templateTitle.value = proposal.templateTitle;
         blanks.value = proposal.blanks.map((b) => ({
@@ -259,8 +269,8 @@ async function generateAi() {
         eventContext.value = proposal.eventContext ?? "";
         techniqueId.value = proposal.techniqueId ?? "";
         realitySummaries.value = proposal.realityCheck
-            ? [...proposal.realityCheck.summaries]
-            : ["", "", ""];
+            ? [...proposal.realityCheck.summaries, "", "", "", ""].slice(0, 4)
+            : ["", "", "", ""];
         realityCorrectIndex.value = proposal.realityCheck?.correctIndex ?? 0;
         if (props.article) {
             emit("saved", {
@@ -284,7 +294,7 @@ function buildRealityCheck() {
     const summaries = realitySummaries.value.map((s) => s.trim());
     if (summaries.some((s) => !s)) return null;
     return {
-        summaries: summaries as [string, string, string],
+        summaries,
         correctIndex: realityCorrectIndex.value,
     };
 }
@@ -299,8 +309,8 @@ function validateExtras(): string | null {
     const filledSummaries = realitySummaries.value.filter((s) =>
         s.trim(),
     ).length;
-    if (filledSummaries > 0 && filledSummaries < 3) {
-        return "Проверка на реалноста: пополнете ги сите три описи или ниту еден.";
+    if (filledSummaries > 0 && filledSummaries < 4) {
+        return "Проверка на реалноста: пополнете ги сите четири описи или ниту еден.";
     }
     return null;
 }
@@ -370,6 +380,7 @@ async function save() {
             sourceName: sourceName.value,
             sourceUrl: sourceUrl.value,
             articleExcerpt: articleExcerpt.value || null,
+            articleBody: articleBody.value || null,
             playDate: playDate.value || null,
         };
         if (props.article) {

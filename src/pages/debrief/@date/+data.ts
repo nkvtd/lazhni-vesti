@@ -1,13 +1,13 @@
 import { redirect, render } from "vike/abort";
 import type { PageContextServer } from "vike/types";
 import { getChallengeForClient } from "../../../database/drizzle/queries/challenges";
-import { getSkopjeDateString } from "../../../database/drizzle/queries/util";
+import { getMkDateString } from "../../../database/drizzle/queries/util";
 
 export type Data = Awaited<ReturnType<typeof data>>;
 
 export async function data(pageContext: PageContextServer) {
     const playDate = pageContext.routeParams.date;
-    const today = getSkopjeDateString();
+    const today = getMkDateString();
 
     if (!/^\d{4}-\d{2}-\d{2}$/.test(playDate)) {
         throw render(404, "Невалиден формат на датум.");
@@ -31,12 +31,10 @@ export async function data(pageContext: PageContextServer) {
         throw render(404, "Нема архивиран предизвик за овој датум.");
     }
 
-    if (!challenge.completed) {
-        throw redirect(`/archive/${playDate}`);
+    if (!pageContext.user) {
+        throw redirect(`/login?redirect=/debrief/${playDate}`);
     }
-
-    // Free play has no Part 2: the +150 and the technique quiz are daily/Time Machine only.
-    if (challenge.isFreePlay) {
+    if (!challenge.won || challenge.isFreePlay) {
         throw redirect(`/archive/${playDate}`);
     }
 

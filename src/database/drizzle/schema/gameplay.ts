@@ -20,11 +20,9 @@ export type BlankProgressState = {
 };
 
 export type UsedLifelines = {
-    /** blankIndex → revealed letter positions (0-based) in the answer */
-    revealedLetters: Record<number, number[]>;
-    /** blankIndexes for which the 4-options lifeline was PAID (−80 each) */
+    revealedLetters: Record<string, number[]>;
+    eliminatedOptions?: Record<string, string[]>;
     optionsUnlocked: number[];
-    /** blankIndexes unlocked by the free auto-assist (server-verified, no cost) */
     freeAssists: number[];
 };
 
@@ -39,7 +37,7 @@ export const gameSessions = pgTable(
             .notNull()
             .references(() => dailyChallenges.id, { onDelete: "cascade" }),
         isFreePlay: boolean("is_free_play").default(false).notNull(),
-        score: integer("score").default(1000).notNull(),
+        score: integer("score").default(850).notNull(),
         wrongGuessesCount: integer("wrong_guesses_count").default(0).notNull(),
         hintsUsedCount: integer("hints_used_count").default(0).notNull(),
         progress: jsonb("progress")

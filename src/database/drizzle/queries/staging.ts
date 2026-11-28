@@ -7,7 +7,7 @@ import {
     type RealityCheckData,
     stagedArticles,
 } from "../schema";
-import { getSkopjeDateString } from "./util";
+import { getMkDateString } from "./util";
 
 export function validateSingleWordBlanks(
     templateTitle: string,
@@ -30,6 +30,18 @@ export function validateSingleWordBlanks(
         }
         if (!hint) {
             return `Зборот „${answer}“ мора да има хинт.`;
+        }
+        if (b.decoys?.length) {
+            const decoys = b.decoys.map((d) => String(d ?? "").trim());
+            const unique = new Set(decoys.map((d) => d.toLowerCase()));
+            if (
+                decoys.length !== 3 ||
+                unique.size !== 3 ||
+                decoys.some((d) => !d || /\s/.test(d)) ||
+                decoys.some((d) => d.toLowerCase() === answer.toLowerCase())
+            ) {
+                return `Празното место #${i + 1} мора да има точно 3 различни еднозборни опции (без празни места и различни од одговорот).`;
+            }
         }
         if (!templateTitle.includes(`{{${i}}}`)) {
             return `Шаблонот на насловот не го содржи маркерот {{${i}}}.`;
@@ -96,6 +108,7 @@ export async function createStagedArticle(
         matchedKeywords?: string[];
         aiSuggestion?: AiHeadlineProposal | null;
         articleExcerpt?: string | null;
+        articleBody?: string | null;
         playDate?: string | null;
     },
 ) {
@@ -108,6 +121,7 @@ export async function createStagedArticle(
             matchedKeywords: input.matchedKeywords ?? [],
             aiSuggestion: input.aiSuggestion ?? null,
             articleExcerpt: input.articleExcerpt?.trim() || null,
+            articleBody: input.articleBody?.trim() || null,
             playDate: input.playDate || null,
             status: "pending",
         })
@@ -125,6 +139,7 @@ export async function updateStagedArticle(
         matchedKeywords?: string[];
         aiSuggestion?: AiHeadlineProposal | null;
         articleExcerpt?: string | null;
+        articleBody?: string | null;
         playDate?: string | null;
     },
 ) {
@@ -148,6 +163,9 @@ export async function updateStagedArticle(
                 : {}),
             ...(input.articleExcerpt !== undefined
                 ? { articleExcerpt: input.articleExcerpt?.trim() || null }
+                : {}),
+            ...(input.articleBody !== undefined
+                ? { articleBody: input.articleBody?.trim() || null }
                 : {}),
             ...(input.playDate !== undefined
                 ? { playDate: input.playDate || null }
@@ -180,7 +198,7 @@ export async function saveAiSuggestion(
 }
 
 export async function getUpcomingAndPublishedChallenges(db: Db) {
-    const today = getSkopjeDateString();
+    const today = getMkDateString();
     return db
         .select()
         .from(dailyChallenges)

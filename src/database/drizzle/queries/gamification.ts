@@ -1,4 +1,4 @@
-import { and, count, eq, gt, gte } from "drizzle-orm";
+import { and, count, eq, gt, gte, isNotNull } from "drizzle-orm";
 import type { DbOrTx } from "../db";
 import {
     badges,
@@ -9,7 +9,7 @@ import {
     usersToBadges,
 } from "../schema";
 import {
-    getSkopjeDateString,
+    getMkDateString,
     getStartOfMonth,
     getStartOfWeekDateString,
 } from "./util";
@@ -55,6 +55,11 @@ const V2_BADGES = [
         name: "Неделен херој",
         description: "Освоени 5 или повеќе денови во една недела.",
         icon: "medal",
+    },
+    {
+        name: "Шампион на неделата",
+        description: "Прво место на неделен натпревар.",
+        icon: "crown",
     },
 ];
 
@@ -144,7 +149,7 @@ export async function getMonthlyTimeMachineUsage(
 
 export function computeActiveStreakFromDates(
     wonDates: Set<string>,
-    today = getSkopjeDateString(),
+    today = getMkDateString(),
 ): number {
     if (wonDates.size === 0) return 0;
     const yesterday = getPreviousDateStr(today);
@@ -230,7 +235,7 @@ export async function evaluateTimeMachineEligibility(
     const [u] = await db.select().from(user).where(eq(user.id, userId));
     if (!u) return { eligible: false, reason: "Корисникот не постои." };
 
-    const today = getSkopjeDateString();
+    const today = getMkDateString();
     const usedThisMonth = await getMonthlyTimeMachineUsage(db, userId);
     const wonDates = await getUserWonDates(db, userId);
 
@@ -354,16 +359,17 @@ export async function getUserAccountData(db: DbOrTx, userId: string) {
                 eq(gameSessions.completed, true),
                 eq(gameSessions.isFreePlay, false),
                 gt(gameSessions.score, 0),
+                isNotNull(gameSessions.realityChoiceIndex),
             ),
         )
         .orderBy(dailyChallenges.techniqueId);
 
     const wonDates = await getUserWonDates(db, userId);
     const weekStart = getStartOfWeekDateString();
-    const today = getSkopjeDateString();
-    const wonThisWeek = Array.from(wonDates).filter(
-        (d) => d >= weekStart && d <= today,
-    ).length;
+    const today = getMkDateString();
+    const weeklyWonDates = Array.from(wonDates)
+        .filter((d) => d >= weekStart && d <= today)
+        .sort();
 
     return {
         earnedBadges:
@@ -382,6 +388,8 @@ export async function getUserAccountData(db: DbOrTx, userId: string) {
         learnedTechniques: learnedTechniqueRows
             .map((row) => row.techniqueId)
             .filter((id): id is string => Boolean(id)),
-        weeklyProgress: { won: wonThisWeek, target: 7 },
+        today,
+        weeklyWonDates,
+        weeklyProgress: { won: weeklyWonDates.length, target: 7 },
     };
 }

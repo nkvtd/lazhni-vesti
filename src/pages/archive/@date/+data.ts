@@ -2,7 +2,7 @@ import { redirect, render } from "vike/abort";
 import type { PageContextServer } from "vike/types";
 import { getChallengeForClient } from "../../../database/drizzle/queries/challenges";
 import {
-    getSkopjeDateString,
+    getMkDateString,
     isValidDateString,
 } from "../../../database/drizzle/queries/util";
 
@@ -10,14 +10,14 @@ export type Data = Awaited<ReturnType<typeof data>>;
 
 export async function data(pageContext: PageContextServer) {
     const playDate = pageContext.routeParams.date;
-    const today = getSkopjeDateString();
+    const today = getMkDateString();
 
     if (!isValidDateString(playDate)) {
         throw render(404, "Невалиден формат на датум.");
     }
 
     if (playDate === today) {
-        throw redirect("/");
+        throw redirect("/play");
     }
 
     if (playDate > today) {

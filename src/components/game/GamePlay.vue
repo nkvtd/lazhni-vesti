@@ -53,27 +53,7 @@
             />
 
             <div v-if="!challenge.completed && activeBlankObj" class="mt-5 rounded-md border-2 border-ink/15 bg-card p-3">
-              <p class="text-xs font-bold uppercase tracking-wide text-ink-soft">Збор {{ activeBlankObj.index + 1 }} · {{ activeBlankObj.answerLength }} букви</p>
-              <div class="mt-2 flex flex-wrap gap-1">
-                <span
-                  v-for="pos in activeBlankObj.answerLength"
-                  :key="pos"
-                  aria-hidden="true"
-                  class="inline-flex size-6 items-center justify-center rounded-sm border-2 border-ink text-xs font-bold"
-                  :class="revealedChar(activeBlankObj, pos - 1) ? 'bg-accent text-white' : 'bg-ink/10'"
-                >{{ revealedChar(activeBlankObj, pos - 1) ?? "_" }}</span>
-              </div>
-
-              <p class="mt-2 text-sm italic text-ink-soft">„{{ activeBlankObj.hint }}“</p>
-
-              <div v-if="activeBlankObj.letterFeedback" class="mt-2 flex flex-wrap gap-1">
-                <span
-                  v-for="(fb, i) in activeBlankObj.letterFeedback"
-                  :key="i"
-                  class="inline-flex size-6 items-center justify-center rounded-sm border-2 border-ink text-xs font-bold"
-                  :class="fb.status === 'exact' ? 'bg-accent text-white' : fb.status === 'misplaced' ? 'bg-amber-400 text-[#1c1b18]' : 'bg-ink/10 text-ink-soft'"
-                >{{ fb.char }}</span>
-              </div>
+              <p class="text-sm italic text-ink-soft">„{{ activeBlankObj.hint }}“</p>
 
               <div v-if="activeBlankObj.options" class="mt-3 flex flex-wrap gap-2">
                 <button
@@ -81,8 +61,9 @@
                   :key="opt"
                   type="button"
                   class="btn btn-secondary btn-sm"
+                  :class="isOptionEliminated(opt) ? 'line-through opacity-50' : ''"
                   :aria-label="`Избери опција: ${opt}`"
-                  :disabled="isBusy"
+                  :disabled="isBusy || isOptionEliminated(opt)"
                   @click="onOptionGuess(opt)"
                 >{{ opt }}</button>
               </div>
@@ -104,10 +85,9 @@
             <div v-else class="mt-5 flex flex-wrap items-center justify-between gap-2 border-t-2 border-ink/10 pt-4">
               <p class="text-sm font-bold text-ink">{{ challenge.won ? "Решено" : "Не е решено" }} · {{ challenge.score }}/1000</p>
               <div class="flex flex-wrap items-center gap-2">
-                <a v-if="hasPartTwo && !pageContext.user" href="/login?redirect=/play" class="btn btn-primary btn-sm">Најави се за дел 2 →</a>
-                <button v-else-if="hasPartTwo" type="button" class="btn btn-primary btn-sm" @click="goPartTwo">Продолжи кон дел 2 →</button>
-                <button v-if="hasPartTwo" type="button" class="btn btn-secondary btn-sm" @click="showSummary = true">Заврши тука</button>
-                <button v-if="!hasPartTwo" type="button" class="btn btn-secondary btn-sm" @click="showSummary = true">Прикажи резултат</button>
+                <a v-if="challenge.won && hasPartTwo && !pageContext.user" href="/login?redirect=/play" class="btn btn-primary btn-sm">Најави се за дел 2 →</a>
+                <button v-else-if="challenge.won && hasPartTwo" type="button" class="btn btn-primary btn-sm" @click="goPartTwo">{{ challenge.realityChoiceIndex !== null ? "Види дел 2 →" : "Продолжи кон дел 2 →" }}</button>
+                <button type="button" class="btn btn-secondary btn-sm" @click="showSummary = true">Прикажи резултат</button>
               </div>
             </div>
 
@@ -125,13 +105,14 @@
       :challenge="challenge"
       :is-archive="isArchive"
       :streak="pageContext.user?.currentStreak ?? 0"
+      :time-machine-cost="isArchive && challenge.canUseTimeMachine && challenge.won ? 1500 : undefined"
       @close="onSummaryClose"
     />
   </div>
 </template>
 
 <script setup lang="ts">
-import { navigate, reload } from "vike/client/router";
+import { reload } from "vike/client/router";
 import { usePageContext } from "vike-vue/usePageContext";
 import {
     computed,
@@ -146,6 +127,7 @@ import {
     useGameSession,
 } from "../../composables/useGameSession";
 import { errMessage } from "../../utils/error";
+import { normalizeSingleWord } from "../../utils/score";
 // biome-ignore lint/correctness/noUnusedImports: used in <template> only
 import AnonSyncBanner from "./AnonSyncBanner.vue";
 // biome-ignore lint/correctness/noUnusedImports: used in <template> only
@@ -217,11 +199,10 @@ const canUnlockOptions = computed(() => {
     );
 });
 
-function revealedChar(
-    blank: NonNullable<typeof activeBlankObj.value>,
-    position: number,
-): string | undefined {
-    return blank.revealedLetters.find((l) => l.position === position)?.char;
+function isOptionEliminated(option: string): boolean {
+    return (activeBlankObj.value?.eliminatedOptions ?? []).some(
+        (e) => e === normalizeSingleWord(option),
+    );
 }
 
 function focusBlankInput(index: number) {
@@ -295,11 +276,7 @@ function submitActive() {
 }
 
 const hasPartTwo = computed(() =>
-    Boolean(
-        challenge.value?.realityCheck &&
-            challenge.value?.techniqueId &&
-            !challenge.value?.isFreePlay,
-    ),
+    Boolean(challenge.value?.realityCheck && !challenge.value?.isFreePlay),
 );
 const statsKey = computed(() =>
     challenge.value ? `lv_stats_refreshed_${challenge.value.playDate}` : "",
@@ -307,7 +284,9 @@ const statsKey = computed(() =>
 
 function goPartTwo() {
     if (!challenge.value) return;
-    navigate(isArchive ? `/debrief/${challenge.value.playDate}` : "/debrief");
+    window.location.href = isArchive
+        ? `/debrief/${challenge.value.playDate}`
+        : "/debrief";
 }
 
 function onSummaryClose() {
@@ -321,7 +300,7 @@ function onSummaryClose() {
         pageContext.user
     ) {
         localStorage.setItem(statsKey.value, "1");
-        reload(); // re-fetch pageContext.user; completed board re-renders solved from DB
+        reload();
     }
 }
 
@@ -335,7 +314,6 @@ onMounted(() => {
 
 onBeforeUnmount(() => clearTimeout(feedbackTimer));
 
-// Auto-assist: after 3 wrong typed guesses on the active blank, unlock options free.
 watch(
     () =>
         [

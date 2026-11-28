@@ -1,4 +1,5 @@
 import { Abort, getContext } from "telefunc";
+import { createWeeklyContest } from "../../database/drizzle/queries/contests";
 import {
     createStagedArticle,
     deleteStagedArticle,
@@ -55,17 +56,17 @@ function assertValidChallengeExtras(input: {
         const { summaries, correctIndex } = input.realityCheck;
         if (
             !Array.isArray(summaries) ||
-            summaries.length !== 3 ||
+            summaries.length !== 4 ||
             summaries.some((s) => !String(s ?? "").trim())
         ) {
-            throw Abort("Проверката на реалноста бара три непразни описи.");
+            throw Abort("Проверката на реалноста бара четири непразни описи.");
         }
         if (
             !Number.isInteger(correctIndex) ||
             correctIndex < 0 ||
-            correctIndex > 2
+            correctIndex > 3
         ) {
-            throw Abort("Точниот одговор мора да биде 0, 1 или 2.");
+            throw Abort("Точниот одговор мора да биде 0, 1, 2 или 3.");
         }
     }
 }
@@ -87,6 +88,7 @@ export async function onCreateStagedArticle(input: {
     matchedKeywords?: string[];
     aiSuggestion?: AiHeadlineProposal | null;
     articleExcerpt?: string | null;
+    articleBody?: string | null;
     playDate?: string | null;
 }) {
     const { db } = requireAdmin();
@@ -121,6 +123,7 @@ export async function onUpdateStagedArticle(
         matchedKeywords?: string[];
         aiSuggestion?: AiHeadlineProposal | null;
         articleExcerpt?: string | null;
+        articleBody?: string | null;
         playDate?: string | null;
     },
 ) {
@@ -157,23 +160,31 @@ export async function onGenerateAiProposal(
     stagedId?: number,
     customHeadline?: string,
     excerpt?: string,
+    articleBody?: string,
 ) {
     const { db, llm } = requireAdmin();
 
     let titleToProcess = customHeadline?.trim();
     let excerptToUse = excerpt?.trim();
+    let articleBodyToUse = articleBody?.trim();
     if (!titleToProcess && stagedId) {
         const article = await getStagedArticleById(db, stagedId);
         if (!article) throw Abort("Веста не е пронајдена.");
         titleToProcess = article.originalTitle;
         excerptToUse = excerptToUse || article.articleExcerpt?.trim();
+        articleBodyToUse =
+            articleBodyToUse || article.articleBody?.trim() || undefined;
     }
 
     if (!titleToProcess) {
         throw Abort("Нема наслов за генерирање на предлог.");
     }
 
-    const proposal = await llm.generateProposal(titleToProcess, excerptToUse);
+    const proposal = await llm.generateProposal(
+        titleToProcess,
+        articleBodyToUse,
+        excerptToUse,
+    );
     if (stagedId) {
         await saveAiSuggestion(db, stagedId, proposal);
     }
@@ -198,6 +209,16 @@ export async function onPublishChallenge(input: {
         throw Abort("Невалиден датум.");
     }
 
+    if (!input.originalTitle.trim()) {
+        throw Abort("Насловот е задолжителен.");
+    }
+    if (!input.sourceName.trim()) {
+        throw Abort("Изворот е задолжителен.");
+    }
+    if (!input.sourceUrl.trim()) {
+        throw Abort("Линкот до изворот е задолжителен.");
+    }
+
     assertValidChallengeExtras(input);
 
     const validationError = validateSingleWordBlanks(
@@ -215,6 +236,26 @@ export async function onPublishChallenge(input: {
             throw Abort(
                 `Веќе постои одобрен предизвик за датумот ${input.playDate}. Одобрените предизвици не можат да се менуваат.`,
             );
+        }
+        throw err;
+    }
+}
+
+export async function onCreateWeeklyContest(input: {
+    title: string;
+    startsAt: string;
+    endsAt: string;
+    durationSeconds?: number;
+    articleIds: number[];
+}) {
+    const { db } = requireAdmin();
+    try {
+        const result = await createWeeklyContest(db, input);
+        if ("error" in result) throw Abort(result.error);
+        return result.contest;
+    } catch (err: unknown) {
+        if (isUniqueViolation(err)) {
+            throw Abort("Веќе постои натпревар со овој наслов.");
         }
         throw err;
     }

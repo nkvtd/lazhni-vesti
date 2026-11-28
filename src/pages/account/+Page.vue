@@ -170,16 +170,16 @@
   <div class="card mt-4 p-5">
     <div class="flex flex-wrap items-center justify-between gap-2">
       <h2 class="font-display text-xl font-bold">Оваа недела</h2>
-      <span class="chip border-ink bg-accent text-white">{{ data.weeklyProgress.won }} / 7 денови</span>
+      <span class="chip border-ink bg-accent text-white">{{ data.weeklyWonDates.length }} / 7 денови</span>
     </div>
     <div class="mt-3 grid grid-cols-7 gap-1">
       <div v-for="(day, i) in WEEK_DAYS" :key="day" class="flex flex-col items-center gap-1">
-        <span class="h-6 w-full rounded-sm" :class="i < data.weeklyProgress.won ? 'bg-accent' : i === todayIndex ? 'border-2 border-ink' : 'bg-ink/10'" />
+        <span class="h-6 w-full rounded-sm" :class="wonDayIndices.has(i) ? 'bg-accent' : i === todayIndex ? 'border-2 border-ink' : 'bg-ink/10'" />
         <span class="text-[10px] text-ink-soft" aria-hidden="true">{{ day }}</span>
       </div>
     </div>
-    <p class="mt-2 text-xs text-ink-soft">Освоени денови оваа недела (по ред)</p>
-    <p class="sr-only">{{ data.weeklyProgress.won }} од 7 освоени денови оваа недела</p>
+    <p class="mt-2 text-xs text-ink-soft">Освоени денови оваа недела</p>
+    <p class="sr-only">{{ data.weeklyWonDates.length }} од 7 освоени денови оваа недела</p>
   </div>
 
   </div>
@@ -188,7 +188,7 @@
 <script setup lang="ts">
 import { createAuthClient } from "better-auth/vue";
 import { useData } from "vike-vue/useData";
-import { onMounted, ref } from "vue";
+import { computed, ref } from "vue";
 // biome-ignore lint/correctness/noUnusedImports: used in <template> only
 import BadgeIcon from "../../components/ui/BadgeIcon.vue";
 import { errMessage } from "../../utils/error";
@@ -205,12 +205,18 @@ const data = useData<Data>();
 
 const rank = getCareerRank(data.user.totalPoints);
 const WEEK_DAYS = ["пон", "вто", "сре", "чет", "пет", "саб", "нед"];
-const todayIndex = ref<number | null>(null);
 
-// Date is client-only so the SSR markup stays deterministic; Mon = 0.
-onMounted(() => {
-    todayIndex.value = (new Date().getDay() + 6) % 7;
-});
+const wonDayIndices = computed(
+    () =>
+        new Set(
+            data.weeklyWonDates.map(
+                (d) => (new Date(`${d}T00:00:00Z`).getUTCDay() + 6) % 7,
+            ),
+        ),
+);
+const todayIndex = computed(
+    () => (new Date(`${data.today}T00:00:00Z`).getUTCDay() + 6) % 7,
+);
 
 const editing = ref(false);
 const nameDraft = ref("");

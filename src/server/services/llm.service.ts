@@ -25,14 +25,16 @@ export class LlmService {
 
     async generateProposal(
         headline: string,
+        articleBody?: string,
         excerpt?: string,
     ): Promise<AiHeadlineProposal> {
         if (!this.apiKey) {
             throw new Error("Missing OPENAI_API_KEY in environment");
         }
 
-        const userContent = excerpt?.trim()
-            ? `${headline}\n\nИсечок од текстот:\n${excerpt.trim()}`
+        const grounding = articleBody?.trim() || excerpt?.trim();
+        const userContent = grounding
+            ? `${headline}\n\nТекст од веста (за фактички контекст):\n${grounding}`
             : headline;
 
         const response = await this.client.chat.completions.create({
@@ -47,10 +49,11 @@ export class LlmService {
                         "СТРОГО ПРАВИЛО: Секој избран збор (answer) мора да биде точно ЕДЕН самостоен збор (без празни места/фрази). Ако сакаш да сокриеш два соседни збора, направи ги како посебни полиња {{0}} {{1}}. " +
                         "Замени ги во насловот со {{0}}, {{1}} итн., и напиши краток сатиричен хинт за секој збор. Хинтот мора да биде сатиричен и да алудира кон реалниот збор. " +
                         "За секој збор дај и 3 ПЛАУЗИБИЛНИ едно-зборовни македонски зборови (decoys), РАЗЛИЧНИ од одговорот — тие служат како погрешни опции. " +
-                        "eventContext: 1-2 реченици што одговараат на прашањето „Што се случи?“, без откривање на скриените зборови. " +
+                        "Секој мамец мора да има ТОЧНО ист граматички род, број и определеност како одговорот (род, број и определеност). " +
+                        "eventContext: 1-2 неутрални реченици што одговараат на прашањето „Што се случи?“. СТРОГО ЗАБРАНЕТО е eventContext да го содржи било кој одговор или неговиот корен. " +
                         `techniqueId: точно едно од следните вредности: ${TECHNIQUE_IDS.map((id) => `"${id}"`).join(", ")}. ` +
-                        "realityCheck.summaries: 3 кратки описи на „Што навистина пишува во текстот?“ — точно еден е фактички точен, другите два се преувеличени; realityCheck.correctIndex е индексот (0-2) на точниот опис. " +
-                        'Врати исклучиво JSON објект со формат: { "templateTitle": string, "blanks": [{ "index": number, "answer": string, "hint": string, "decoys": [string, string, string] }], "eventContext": string, "techniqueId": string, "realityCheck": { "summaries": [string, string, string], "correctIndex": number } }',
+                        "realityCheck.summaries: точно 4 кратки описи на „Што навистина пишува во текстот?“. Сите четири мора да бидат во истиот сув, неутрален новинарски тон и со слична должина. Точно еден е фактички точен и поткрепен со текстот на веста, другите три се можни погрешни толкувања или преувеличувања што читателот би ги претпоставил само од насловот. realityCheck.correctIndex е индексот (0-3) на точниот опис. " +
+                        'Врати исклучиво JSON објект со формат: { "templateTitle": string, "blanks": [{ "index": number, "answer": string, "hint": string, "decoys": [string, string, string] }], "eventContext": string, "techniqueId": string, "realityCheck": { "summaries": [string, string, string, string], "correctIndex": number } }',
                 },
                 {
                     role: "user",
@@ -100,28 +103,42 @@ export class LlmService {
             };
         });
 
-        const eventContext = parsed.eventContext?.trim();
-        parsed.eventContext = eventContext || undefined;
-
         parsed.techniqueId = MEDIA_TECHNIQUES.some(
             (t) => t.id === parsed.techniqueId,
         )
             ? parsed.techniqueId
             : undefined;
 
+        const eventContext = parsed.eventContext?.trim();
+        if (eventContext) {
+            const leaks = parsed.blanks.some(
+                (blank) =>
+                    blank.answer !== "" &&
+                    eventContext
+                        .toLowerCase()
+                        .includes(blank.answer.toLowerCase()),
+            );
+            if (leaks) {
+                parsed.eventContext = undefined;
+                console.warn(
+                    "[llm] eventContext leaked an answer word; removed",
+                );
+            } else {
+                parsed.eventContext = eventContext;
+            }
+        } else {
+            parsed.eventContext = undefined;
+        }
+
         const summaries = parsed.realityCheck?.summaries;
-        if (Array.isArray(summaries) && summaries.length === 3) {
-            const trimmed = summaries.map((s) => String(s ?? "").trim()) as [
-                string,
-                string,
-                string,
-            ];
+        if (Array.isArray(summaries) && summaries.length === 4) {
+            const trimmed = summaries.map((s) => String(s ?? "").trim());
             if (trimmed.every(Boolean)) {
                 const rawIndex = Number(parsed.realityCheck?.correctIndex);
                 parsed.realityCheck = {
                     summaries: trimmed,
                     correctIndex: Number.isFinite(rawIndex)
-                        ? Math.min(2, Math.max(0, Math.round(rawIndex)))
+                        ? Math.min(3, Math.max(0, Math.round(rawIndex)))
                         : 0,
                 };
             } else {

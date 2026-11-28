@@ -12,11 +12,11 @@
         <dl class="space-y-1.5 text-sm">
           <div class="flex items-center justify-between">
             <dt class="text-ink-soft">Почетни</dt>
-            <dd class="font-semibold tabular-nums">1000</dd>
+            <dd class="font-semibold tabular-nums">850</dd>
           </div>
           <div class="flex items-center justify-between">
-            <dt class="text-ink-soft">Грешки (−30)</dt>
-            <dd class="font-semibold tabular-nums" :class="challenge.wrongGuessesCount > 0 ? 'text-wrong' : ''">−{{ challenge.wrongGuessesCount * 30 }}</dd>
+            <dt class="text-ink-soft">Грешки (−30 · првата бесплатно)</dt>
+            <dd class="font-semibold tabular-nums" :class="challenge.wrongGuessesCount > 1 ? 'text-wrong' : ''">−{{ Math.max(0, challenge.wrongGuessesCount - 1) * 30 }}</dd>
           </div>
           <div class="flex items-center justify-between">
             <dt class="text-ink-soft">Откриени букви (−40)</dt>
@@ -25,6 +25,14 @@
           <div class="flex items-center justify-between">
             <dt class="text-ink-soft">Опции (−80)</dt>
             <dd class="font-semibold tabular-nums" :class="optionsUsedCount > 0 ? 'text-wrong' : ''">−{{ optionsUsedCount * 80 }}</dd>
+          </div>
+          <div v-if="challenge.realityCorrect" class="flex items-center justify-between">
+            <dt class="text-ink-soft">Дел 2 бонус (+150)</dt>
+            <dd class="font-semibold tabular-nums text-accent-strong">+150</dd>
+          </div>
+          <div v-if="timeMachineCost" class="flex items-center justify-between">
+            <dt class="text-ink-soft">Time Machine трошок (−1500)</dt>
+            <dd class="font-semibold tabular-nums text-wrong">−{{ timeMachineCost }}</dd>
           </div>
           <div class="flex items-center justify-between border-t border-ink/10 pt-1.5">
             <dt class="font-bold">Вкупно</dt>
@@ -119,10 +127,12 @@ const {
     challenge,
     isArchive = false,
     streak,
+    timeMachineCost,
 } = defineProps<{
     challenge: ClientChallenge;
     isArchive?: boolean;
     streak: number;
+    timeMachineCost?: number;
 }>();
 
 const emit = defineEmits<{ close: [] }>();
@@ -138,7 +148,6 @@ const lettersRevealedCount = computed(() =>
     challenge.blanks.reduce((sum, b) => sum + b.revealedLetters.length, 0),
 );
 const optionsUsedCount = computed(() => challenge.usedLifelinesOptions.length);
-// Free auto-assists cost nothing but still count as assisted for the share badge.
 const assistedIndices = computed(
     () =>
         new Set([
@@ -155,13 +164,12 @@ async function copyResult() {
         )
         .join(" ");
     const techniqueLabel = getTechnique(challenge.techniqueId)?.id;
-    const realityDone = challenge.realityChoiceIndex !== null;
     const parts = [
         `📰 Лажни вести? · ${formatMkDate(challenge.playDate)}`,
         squares,
     ];
-    // Spoiler gate: only reveal the technique once the quiz was answered.
-    if (techniqueLabel && realityDone) parts.push(`🎓 ${techniqueLabel} ✓`);
+    if (techniqueLabel && challenge.realityCorrect)
+        parts.push(`🎓 ${techniqueLabel} ✓`);
     parts.push(`🏆 ${challenge.score}/1000`);
     if (streak > 0) parts.push(`🔥 ${streak} дена`);
     try {

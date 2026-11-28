@@ -28,14 +28,14 @@
 
     <p class="mt-4 text-center text-sm text-ink-soft">
       Немате сметка?
-      <a href="/signup" class="font-medium text-accent hover:text-accent-strong">Регистрирајте се</a>
+      <a :href="signupHref" class="font-medium text-accent hover:text-accent-strong">Регистрирајте се</a>
     </p>
   </div>
 </template>
 
 <script lang="ts" setup>
 import { createAuthClient } from "better-auth/vue";
-import { onMounted, ref } from "vue";
+import { computed, onMounted, ref } from "vue";
 
 const AUTH_ERRORS: Record<string, string> = {
     INVALID_EMAIL_OR_PASSWORD: "Погрешна е-пошта или лозинка.",
@@ -66,6 +66,12 @@ const email = ref("");
 const password = ref("");
 const error = ref<string | null>(null);
 const busy = ref(false);
+
+const signupHref = computed(() =>
+    safeRedirect.value
+        ? `/signup?redirect=${encodeURIComponent(safeRedirect.value)}`
+        : "/signup",
+);
 
 const onSubmit = async () => {
     error.value = null;

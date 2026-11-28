@@ -1,4 +1,3 @@
-/** Extracts the user-facing (Macedonian) message from a Telefunc Abort error, with fallback. */
 export function errMessage(e: unknown): string {
     const abortValue = (e as { abortValue?: unknown })?.abortValue;
     if (typeof abortValue === "string" && abortValue) return abortValue;

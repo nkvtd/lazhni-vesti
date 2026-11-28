@@ -29,6 +29,13 @@
             "when": 1795817882350,
             "tag": "0003_clean_molecule_man",
             "breakpoints": true
+        },
+        {
+            "idx": 4,
+            "version": "7",
+            "when": 1795898846655,
+            "tag": "0004_lowly_gauntlet",
+            "breakpoints": true
         }
     ]
 }

@@ -16,7 +16,8 @@ export type AnonClientState = {
     wrongGuessesCount: number;
     hintsUsedCount: number;
     solvedIndices: number[];
-    revealedLetters?: Record<number, number[]>;
+    revealedLetters?: Record<string, number[]>;
+    eliminatedOptions?: Record<string, string[]>;
     optionsUnlocked?: number[];
     freeAssists?: number[];
 };
@@ -112,10 +113,9 @@ export async function onSyncAnonymousSession(payload: {
     challengeId: number;
     wrongGuessesCount: number;
     hintsUsedCount: number;
-    progress: Record<number, BlankProgressState>;
+    progress: Record<string, BlankProgressState>;
     usedLifelines?: UsedLifelines;
     freeAssists?: number[];
-    realityChoiceIndex?: number | null;
 }) {
     const { db, user } = getContext();
     if (!user) throw Abort("Мора да сте најавени.");

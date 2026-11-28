@@ -1,11 +1,6 @@
 import { usePageContext } from "vike-vue/usePageContext";
 import { computed, onMounted, ref } from "vue";
 import type { getChallengeForClient } from "../database/drizzle/queries/challenges";
-import {
-    calculateSessionScoreV2,
-    type LetterFeedback,
-} from "../database/drizzle/queries/gameplay";
-import { getSkopjeDateString } from "../database/drizzle/queries/util";
 import type {
     BlankProgressState,
     UsedLifelines,
@@ -14,23 +9,19 @@ import {
     type AnonClientState,
     onRevealLetter,
     onSubmitGuess,
-    onSyncAnonymousSession,
     onUnlockOptions,
 } from "../pages/index/Game.telefunc";
+import { calculateSessionScoreV2, type LetterFeedback } from "../utils/score";
 
 type ServerChallenge = NonNullable<
     Awaited<ReturnType<typeof getChallengeForClient>>
 >;
 
-/** Server-sanitized challenge plus in-memory-only lifeline state. */
 export type ClientChallenge = Omit<ServerChallenge, "blanks"> & {
-    /** Blank indexes unlocked by the free auto-assist (client mirror of the server list). */
     freeAssists?: number[];
     blanks: Array<
         ServerChallenge["blanks"][number] & {
-            /** Wordle-style feedback from the last wrong typed guess. */
             letterFeedback?: LetterFeedback[];
-            /** Deterministic options after the "4 опции" unlock. */
             options?: string[];
         }
     >;
@@ -38,18 +29,18 @@ export type ClientChallenge = Omit<ServerChallenge, "blanks"> & {
 
 type RevealedLetter = { position: number; char: string };
 
-type SavedAnonState = {
+export type SavedAnonState = {
     challengeId: number;
     wrongGuessesCount: number;
     hintsUsedCount: number;
-    progress: Record<number, BlankProgressState>;
+    progress: Record<string, BlankProgressState>;
     usedLifelines?: UsedLifelines;
-    /** Client-only: characters for revealed positions (server only stores positions). */
-    revealedLetterChars?: Record<number, RevealedLetter[]>;
+    revealedLetterChars?: Record<string, RevealedLetter[]>;
     sourceUrl?: string;
     originalTitle?: string;
     realityChoiceIndex?: number | null;
     realityCorrect?: boolean | null;
+    realityCheck?: ClientChallenge["realityCheck"];
 };
 
 export function useGameSession(initialChallenge: ClientChallenge | null) {
@@ -58,7 +49,6 @@ export function useGameSession(initialChallenge: ClientChallenge | null) {
         initialChallenge
             ? structuredClone({
                   ...initialChallenge,
-                  // Client mirror of the server's free-assist list.
                   freeAssists: initialChallenge.usedLifelinesFreeAssists ?? [],
               })
             : null,
@@ -94,21 +84,26 @@ export function useGameSession(initialChallenge: ClientChallenge | null) {
                 challenge.value.blanks
                     .filter((b) => b.revealedLetters.length > 0)
                     .map((b) => [
-                        b.index,
+                        String(b.index),
                         b.revealedLetters.map((l) => l.position),
                     ]),
             ),
-            optionsUnlocked: challenge.value.usedLifelinesOptions,
-            freeAssists: challenge.value.freeAssists ?? [],
+            optionsUnlocked: [...challenge.value.usedLifelinesOptions],
+            freeAssists: [...(challenge.value.freeAssists ?? [])],
+            eliminatedOptions: Object.fromEntries(
+                challenge.value.blanks
+                    .filter((b) => b.eliminatedOptions.length > 0)
+                    .map((b) => [String(b.index), [...b.eliminatedOptions]]),
+            ),
         };
     }
 
     function saveAnonToLocal() {
         if (!challenge.value || pageContext.user) return;
-        const progress: Record<number, BlankProgressState> = {};
-        const revealedLetterChars: Record<number, RevealedLetter[]> = {};
+        const progress: Record<string, BlankProgressState> = {};
+        const revealedLetterChars: Record<string, RevealedLetter[]> = {};
         for (const b of challenge.value.blanks) {
-            progress[b.index] = {
+            progress[String(b.index)] = {
                 solved: b.solved,
                 hintUsed: b.hintUsed,
                 wrongAttempts: b.wrongAttempts,
@@ -116,18 +111,23 @@ export function useGameSession(initialChallenge: ClientChallenge | null) {
                 revealedHint: b.revealedHint,
             };
             if (b.revealedLetters.length > 0) {
-                revealedLetterChars[b.index] = b.revealedLetters;
+                revealedLetterChars[String(b.index)] = b.revealedLetters;
             }
         }
         const usedLifelines: UsedLifelines = {
             revealedLetters: Object.fromEntries(
                 Object.entries(revealedLetterChars).map(([index, letters]) => [
                     index,
-                    letters.map((l) => l.position),
+                    [...letters.map((l) => l.position)],
                 ]),
             ),
-            optionsUnlocked: challenge.value.usedLifelinesOptions,
-            freeAssists: challenge.value.freeAssists ?? [],
+            optionsUnlocked: [...challenge.value.usedLifelinesOptions],
+            freeAssists: [...(challenge.value.freeAssists ?? [])],
+            eliminatedOptions: Object.fromEntries(
+                challenge.value.blanks
+                    .filter((b) => b.eliminatedOptions.length > 0)
+                    .map((b) => [String(b.index), [...b.eliminatedOptions]]),
+            ),
         };
         localStorage.setItem(
             storageKey.value,
@@ -142,6 +142,7 @@ export function useGameSession(initialChallenge: ClientChallenge | null) {
                 originalTitle: challenge.value.originalTitle,
                 realityChoiceIndex: challenge.value.realityChoiceIndex,
                 realityCorrect: challenge.value.realityCorrect,
+                realityCheck: challenge.value.realityCheck,
             }),
         );
     }
@@ -158,9 +159,12 @@ export function useGameSession(initialChallenge: ClientChallenge | null) {
         challenge.value.usedLifelinesOptions = lifelines.optionsUnlocked ?? [];
         challenge.value.freeAssists = lifelines.freeAssists ?? [];
         for (const b of challenge.value.blanks) {
-            const p = saved.progress[b.index];
+            const p = saved.progress[String(b.index)];
             if (p) Object.assign(b, p);
-            b.revealedLetters = saved.revealedLetterChars?.[b.index] ?? [];
+            b.revealedLetters =
+                saved.revealedLetterChars?.[String(b.index)] ?? [];
+            b.eliminatedOptions =
+                lifelines.eliminatedOptions?.[String(b.index)] ?? [];
         }
         const totalRevealed = Object.values(lifelines.revealedLetters).reduce(
             (sum, positions) => sum + new Set(positions).size,
@@ -178,6 +182,8 @@ export function useGameSession(initialChallenge: ClientChallenge | null) {
         challenge.value.originalTitle = saved.originalTitle;
         challenge.value.realityChoiceIndex = saved.realityChoiceIndex ?? null;
         challenge.value.realityCorrect = saved.realityCorrect ?? null;
+        challenge.value.realityCheck =
+            saved.realityCheck ?? challenge.value.realityCheck;
     }
 
     function applyScoreTail(res: {
@@ -223,37 +229,17 @@ export function useGameSession(initialChallenge: ClientChallenge | null) {
         if (raw) {
             try {
                 const saved = JSON.parse(raw) as SavedAnonState;
-                if (saved.challengeId === challenge.value.id) {
-                    if (pageContext.user) {
-                        if (
-                            challenge.value.playDate === getSkopjeDateString()
-                        ) {
-                            await onSyncAnonymousSession({
-                                challengeId: saved.challengeId,
-                                wrongGuessesCount: saved.wrongGuessesCount,
-                                hintsUsedCount: saved.hintsUsedCount,
-                                progress: saved.progress,
-                                usedLifelines: saved.usedLifelines,
-                                freeAssists:
-                                    saved.usedLifelines?.freeAssists ?? [],
-                                realityChoiceIndex:
-                                    saved.realityChoiceIndex ?? null,
-                            });
-                            localStorage.removeItem(storageKey.value);
-                            window.location.reload();
-                            return;
-                        }
-                        localStorage.removeItem(storageKey.value);
-                    } else {
-                        restoreAnon(saved);
-                    }
+                if (
+                    saved.challengeId === challenge.value.id &&
+                    !pageContext.user
+                ) {
+                    restoreAnon(saved);
                 }
             } catch {
                 localStorage.removeItem(storageKey.value);
             }
         }
 
-        // Re-derive unlocked options after a refresh via the idempotent unlock call.
         const unlocked = [
             ...challenge.value.usedLifelinesOptions,
             ...(challenge.value.freeAssists ?? []),
@@ -296,6 +282,9 @@ export function useGameSession(initialChallenge: ClientChallenge | null) {
                     if (res.letterFeedback) {
                         blank.letterFeedback = res.letterFeedback;
                     }
+                    if (res.eliminatedOptions) {
+                        blank.eliminatedOptions = [...res.eliminatedOptions];
+                    }
                 }
             }
             applyScoreTail(res);
@@ -325,6 +314,7 @@ export function useGameSession(initialChallenge: ClientChallenge | null) {
                     ...blank.revealedLetters,
                     { position: res.position, char: res.char },
                 ].sort((a, b) => a.position - b.position);
+                blank.letterFeedback = undefined;
             }
             applyScoreTail(res);
             if (!pageContext.user) saveAnonToLocal();
@@ -352,7 +342,6 @@ export function useGameSession(initialChallenge: ClientChallenge | null) {
                 (b) => b.index === blankIndex,
             );
             if (blank) blank.options = res.options;
-            // Free auto-assist is not a paid lifeline: mirror it separately.
             const free = challenge.value.freeAssists ?? [];
             if (!free.includes(blankIndex)) {
                 if (autoAssist) {

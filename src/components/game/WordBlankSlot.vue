@@ -9,22 +9,35 @@
   </template>
   <template v-else>
     <sup class="mr-0.5 align-super text-[10px] font-bold text-accent-strong" aria-hidden="true">{{ blank.index + 1 }}</sup>
-    <input
-      v-model="value"
-      type="text"
-      autocomplete="off"
-      autocapitalize="off"
-      autocorrect="off"
-      enterkeyhint="done"
-      spellcheck="false"
-      :disabled="disabled"
-      :aria-label="`Збор ${blank.index + 1}`"
-      :data-blank-index="blank.index"
-      class="mx-0.5 w-32 max-w-full rounded-md border-2 border-ink bg-card px-1.5 py-0.5 text-center font-bold text-ink shadow-hard-sm transition-all focus:border-accent focus:bg-accent-soft focus:shadow-hard focus:outline-none focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent/60 sm:w-36 lg:w-44"
-      :class="shaking ? 'animate-shake border-wrong bg-wrong/10 shadow-none' : ''"
-      @keydown.enter.prevent="emit('guess', value.trim())"
-      @focus="emit('focus', blank.index)"
-    />
+    <span
+      class="relative mx-1 inline-flex items-center gap-1 align-middle whitespace-nowrap"
+      :class="shaking ? 'animate-shake' : ''"
+    >
+      <span
+        v-for="i in blank.answerLength"
+        :key="i"
+        aria-hidden="true"
+        class="inline-flex size-7 items-center justify-center rounded-md border-2 text-sm font-bold sm:size-9 sm:text-base"
+        :class="tileClass(i - 1)"
+      >{{ tileChar(i - 1) }}</span>
+      <input
+        v-model="value"
+        type="text"
+        :maxlength="blank.answerLength"
+        autocomplete="off"
+        autocapitalize="off"
+        autocorrect="off"
+        enterkeyhint="done"
+        spellcheck="false"
+        :disabled="disabled"
+        :aria-label="`Збор ${blank.index + 1}`"
+        :data-blank-index="blank.index"
+        class="absolute inset-0 h-full w-full cursor-text opacity-0"
+        @keydown.enter.prevent="emit('guess', value.trim())"
+        @focus="focused = true; emit('focus', blank.index)"
+        @blur="focused = false"
+      />
+    </span>
     <span v-if="blank.wrongAttempts > 0" class="text-xs font-semibold text-wrong" :aria-label="`${blank.wrongAttempts} погрешни обиди`">×{{ blank.wrongAttempts }}</span>
   </template>
 </template>
@@ -44,10 +57,57 @@ const emit = defineEmits<{
 }>();
 
 const value = ref("");
+const focused = ref(false);
 const shaking = ref(false);
 const popping = ref(false);
 let shakeTimer: ReturnType<typeof setTimeout> | undefined;
 let popTimer: ReturnType<typeof setTimeout> | undefined;
+
+function revealedCharAt(position: number): string | undefined {
+    return blank.revealedLetters.find((l) => l.position === position)?.char;
+}
+
+function tileChar(i: number): string {
+    if (value.value.length > 0) {
+        if (i < value.value.length) return value.value[i];
+        return revealedCharAt(i) ?? "";
+    }
+    const revealed = revealedCharAt(i);
+    if (revealed) return revealed;
+    if (blank.letterFeedback && i < blank.letterFeedback.length) {
+        return blank.letterFeedback[i].char;
+    }
+    return "_";
+}
+
+function tileClass(i: number): string {
+    if (value.value.length > 0) {
+        if (i < value.value.length)
+            return "border-ink bg-card text-ink shadow-hard-sm";
+        if (i === value.value.length)
+            return "border-accent bg-accent-soft text-ink";
+        return revealedCharAt(i)
+            ? "border-ink/30 bg-card text-ink-soft/50"
+            : "border-ink/30 bg-card text-transparent";
+    }
+    if (revealedCharAt(i))
+        return "border-ink bg-accent text-white shadow-hard-sm";
+    if (blank.letterFeedback && i < blank.letterFeedback.length) {
+        const status = blank.letterFeedback[i].status;
+        if (status === "exact") return "border-ink bg-accent text-white";
+        if (status === "misplaced")
+            return "border-ink bg-amber-400 text-[#1c1b18]";
+        return "border-ink bg-ink/15 text-ink-soft";
+    }
+    if (focused.value && i === 0)
+        return "border-accent bg-accent-soft text-ink";
+    return "border-ink/30 bg-card text-ink-soft";
+}
+
+watch(value, (v) => {
+    const clean = v.replace(/\s+/g, "");
+    if (clean !== v) value.value = clean;
+});
 
 watch(
     () => blank.wrongAttempts,

@@ -3,29 +3,37 @@
   <div class="flex flex-1 flex-col items-center justify-center gap-6 py-10 text-center">
     <p class="text-xs font-semibold uppercase tracking-[0.25em] text-accent-strong">{{ formatMkDate(data.today) }}</p>
 
-    <!-- Тизер: шаблонот со скриени зборови како точки -->
     <div v-if="data.challenge" class="card max-w-xl p-5">
       <p class="font-display text-xl leading-snug font-black text-ink sm:text-2xl">{{ teaser }}</p>
       <p class="mt-2 text-xs text-ink-soft">Извор: {{ data.challenge.sourceName }} · Број {{ data.challenge.id }}</p>
     </div>
     <div v-else class="card max-w-xl p-6">
       <p class="font-display text-lg font-bold text-ink">Денес нема предизвик</p>
-      <p class="mt-1 text-sm text-ink-soft">Уредникот сè уште не го објавил деновниот наслов.</p>
+      <p class="mt-1 text-sm text-ink-soft">Уредникот сè уште не го објавил дневниот наслов.</p>
     </div>
 
     <template v-if="data.challenge && !data.challenge.completed">
       <a href="/play" class="btn btn-primary text-base sm:text-lg px-8 py-3">Играј денешниот предизвик</a>
-      <p class="text-xs text-ink-soft">1000 поени на почеток · погоди ги скриените зборови</p>
+      <p class="text-xs text-ink-soft">850 поени на почеток · погоди ги скриените зборови</p>
     </template>
     <template v-else-if="data.challenge?.completed">
-      <p class="font-display text-lg font-black text-amber-600">Дел 1 е завршен · {{ data.challenge.score }}/1000</p>
-      <div class="flex flex-wrap items-center justify-center gap-3">
-        <a href="/debrief" class="btn btn-primary">Продолжи кон дел 2 →</a>
-        <a href="/play" class="btn btn-secondary">Прегледај ја играта</a>
-      </div>
+      <template v-if="data.challenge.won && data.challenge.realityCheck && data.challenge.realityChoiceIndex === null">
+        <p class="font-display text-lg font-black text-amber-600">Дел 1 е завршен · {{ data.challenge.score }}/1000</p>
+        <div class="flex flex-wrap items-center justify-center gap-3">
+          <a v-if="pageContext.user" href="/debrief" class="btn btn-primary">Продолжи кон дел 2 →</a>
+          <a v-else href="/login?redirect=/debrief" class="btn btn-primary">Најави се за дел 2 →</a>
+          <a href="/play" class="btn btn-secondary">Прегледај ја играта</a>
+        </div>
+      </template>
+      <template v-else>
+        <p class="font-display text-lg font-black text-amber-600">Денешниот предизвик е завршен · {{ data.challenge.score }}/1000</p>
+        <div class="flex flex-wrap items-center justify-center gap-3">
+          <a href="/play" class="btn btn-secondary">Прегледај ја играта</a>
+          <a v-if="data.challenge.realityChoiceIndex !== null" href="/debrief" class="btn btn-secondary">Види дел 2</a>
+        </div>
+      </template>
     </template>
 
-    <!-- Серија / поени -->
     <div v-if="pageContext.user" class="flex items-center gap-2 text-sm">
       <span class="chip border-ink bg-amber-400 text-[#1c1b18]"><span class="font-display">{{ pageContext.user.totalPoints }}</span> п.</span>
       <span v-if="pageContext.user.currentStreak > 0" class="chip border-ink bg-amber-400 text-[#1c1b18]">
@@ -37,6 +45,7 @@
 
     <nav class="flex flex-wrap items-center justify-center gap-x-6 gap-y-2 text-sm font-bold" aria-label="Брзи линкови">
       <a href="/archive" class="text-ink-soft hover:text-ink">Архива</a>
+      <a href="/contest" class="text-ink-soft hover:text-ink">Натпревар</a>
       <a href="/leaderboard" class="text-ink-soft hover:text-ink">Рангирање</a>
       <a v-if="pageContext.user" href="/account" class="text-ink-soft hover:text-ink">Профил</a>
       <a v-else href="/login" class="text-ink-soft hover:text-ink">Најава</a>

@@ -32,7 +32,10 @@ import { formatMkDate } from "../../utils/format";
 import WordBlankSlot from "./WordBlankSlot.vue";
 
 const props = defineProps<{
-    challenge: ClientChallenge;
+    challenge: Pick<
+        ClientChallenge,
+        "id" | "playDate" | "sourceName" | "templateTitle"
+    > & { blanks: ClientChallenge["blanks"] };
     segments: Array<{ isBlank: boolean; text?: string; blankIndex?: number }>;
     busy: boolean;
 }>();

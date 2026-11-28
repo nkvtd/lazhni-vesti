@@ -9,7 +9,7 @@
     <form class="card mt-5 space-y-4 p-6" @submit.prevent="onSubmit">
       <div>
         <label class="label" for="name">Име</label>
-        <input id="name" v-model="name" class="input" type="text" autocomplete="name" maxlength="30" />
+        <input id="name" v-model="name" class="input" type="text" autocomplete="name" minlength="3" maxlength="30" />
         <p class="mt-1 text-xs text-ink-soft">Предложено е автоматски генерирано име — можете да го измените или да го оставите како што е.</p>
       </div>
       <div>
@@ -35,7 +35,7 @@
 
     <p class="mt-4 text-center text-sm text-ink-soft">
       Веќе имате сметка?
-      <a href="/login" class="font-medium text-accent hover:text-accent-strong">Најавете се</a>
+      <a :href="loginHref" class="font-medium text-accent hover:text-accent-strong">Најавете се</a>
     </p>
   </div>
 </template>
@@ -43,7 +43,7 @@
 <script lang="ts" setup>
 import { createAuthClient } from "better-auth/vue";
 import { useData } from "vike-vue/useData";
-import { onMounted, ref } from "vue";
+import { computed, onMounted, ref } from "vue";
 import type { Data } from "./+data";
 
 const AUTH_ERRORS: Record<string, string> = {
@@ -77,6 +77,12 @@ const email = ref("");
 const password = ref("");
 const error = ref<string | null>(null);
 const busy = ref(false);
+
+const loginHref = computed(() =>
+    safeRedirect.value
+        ? `/login?redirect=${encodeURIComponent(safeRedirect.value)}`
+        : "/login",
+);
 
 const onSubmit = async () => {
     error.value = null;

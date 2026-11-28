@@ -1,6 +1,6 @@
 import type { PageContextServer } from "vike/types";
 import { getArchiveChallenges } from "../../../database/drizzle/queries/challenges";
-import { getSkopjeDateString } from "../../../database/drizzle/queries/util";
+import { getMkDateString } from "../../../database/drizzle/queries/util";
 
 export type Data = Awaited<ReturnType<typeof data>>;
 
@@ -10,5 +10,5 @@ export async function data(pageContext: PageContextServer) {
         pageContext.user?.id,
         371,
     );
-    return { today: getSkopjeDateString(), items };
+    return { today: getMkDateString(), items };
 }

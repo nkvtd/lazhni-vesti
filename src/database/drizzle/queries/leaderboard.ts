@@ -7,10 +7,11 @@ import {
     user,
     usersToBadges,
 } from "../schema";
-import { getSkopjeDateString, getStartOfWeekDateString } from "./util";
+import { countLifelines } from "./gameplay";
+import { getMkDateString, getStartOfWeekDateString } from "./util";
 
 export async function getLeaderboardsData(db: Db) {
-    const today = getSkopjeDateString();
+    const today = getMkDateString();
     const [todayChallenge] = await db
         .select()
         .from(dailyChallenges)
@@ -24,6 +25,7 @@ export async function getLeaderboardsData(db: Db) {
                   score: gameSessions.score,
                   wrongGuessesCount: gameSessions.wrongGuessesCount,
                   hintsUsedCount: gameSessions.hintsUsedCount,
+                  usedLifelines: gameSessions.usedLifelines,
                   completedAt: gameSessions.completedAt,
               })
               .from(gameSessions)
@@ -108,10 +110,16 @@ export async function getLeaderboardsData(db: Db) {
 
     return {
         today,
-        daily: daily.map((d) => ({
-            ...d,
-            badges: badgesByUser.get(d.userId) ?? [],
-        })),
+        daily: daily.map(({ usedLifelines, ...d }) => {
+            const counts = usedLifelines
+                ? countLifelines(usedLifelines)
+                : { letters: 0, options: 0 };
+            return {
+                ...d,
+                lifelinesUsedCount: counts.letters + counts.options,
+                badges: badgesByUser.get(d.userId) ?? [],
+            };
+        }),
         allTime: allTime.map((a) => ({
             ...a,
             badges: badgesByUser.get(a.userId) ?? [],
