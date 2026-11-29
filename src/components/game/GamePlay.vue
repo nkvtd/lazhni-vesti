@@ -36,7 +36,7 @@
           </div>
 
           <div class="p-5 sm:p-6 lg:p-8">
-            <details v-if="challenge.eventContext" class="group mb-5 rounded-md border-2 border-ink/15 bg-accent-soft/40">
+            <details v-if="challenge.eventContext" class="group mb-3 rounded-md border-2 border-ink/15 bg-accent-soft/40">
               <summary class="flex cursor-pointer list-none items-center justify-between gap-2 px-3 py-2 [&::-webkit-details-marker]:hidden">
                 <span class="flex items-center gap-2 text-sm font-bold text-ink">Што се случи?</span>
                 <span class="chip border-ink/15 bg-card">Без казна</span>

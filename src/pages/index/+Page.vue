@@ -1,6 +1,6 @@
 <template>
   <h1 class="sr-only">Лажни вести? — Дневен предизвик</h1>
-  <div class="flex flex-1 flex-col items-center justify-center gap-6 py-10 text-center">
+  <div class="flex flex-1 flex-col items-center justify-center gap-4 py-6 text-center">
     <p class="text-xs font-semibold uppercase tracking-[0.25em] text-accent-strong">{{ formatMkDate(data.today) }}</p>
 
     <div v-if="data.challenge" class="card max-w-xl p-5">
@@ -13,12 +13,13 @@
     </div>
 
     <template v-if="data.challenge && !data.challenge.completed">
-      <a href="/play" class="btn btn-primary text-base sm:text-lg px-8 py-3">Играј денешниот предизвик</a>
-      <p class="text-xs text-ink-soft">850 поени на почеток · погоди ги скриените зборови</p>
+      <a href="/play" class="btn btn-primary text-lg sm:text-xl px-10 py-3.5">Играј денешниот предизвик</a>
+      <p class="text-[11px] text-ink-soft">850 поени на почеток · погоди ги скриените зборови</p>
     </template>
     <template v-else-if="data.challenge?.completed">
       <template v-if="data.challenge.won && data.challenge.realityCheck && data.challenge.realityChoiceIndex === null">
         <p class="font-display text-lg font-black text-amber-600">Дел 1 е завршен · {{ data.challenge.score }}/1000</p>
+        <p class="text-sm text-ink-soft">Следен наслов за <strong class="font-display text-base font-black tabular-nums text-ink">{{ countdown }}</strong></p>
         <div class="flex flex-wrap items-center justify-center gap-3">
           <a v-if="pageContext.user" href="/debrief" class="btn btn-primary">Продолжи кон дел 2 →</a>
           <a v-else href="/login?redirect=/debrief" class="btn btn-primary">Најави се за дел 2 →</a>
@@ -27,6 +28,7 @@
       </template>
       <template v-else>
         <p class="font-display text-lg font-black text-amber-600">Денешниот предизвик е завршен · {{ data.challenge.score }}/1000</p>
+        <p class="text-sm text-ink-soft">Следен наслов за <strong class="font-display text-base font-black tabular-nums text-ink">{{ countdown }}</strong></p>
         <div class="flex flex-wrap items-center justify-center gap-3">
           <a href="/play" class="btn btn-secondary">Прегледај ја играта</a>
           <a v-if="data.challenge.realityChoiceIndex !== null" href="/debrief" class="btn btn-secondary">Види дел 2</a>
@@ -56,9 +58,13 @@
 <script setup lang="ts">
 import { useData } from "vike-vue/useData";
 import { usePageContext } from "vike-vue/usePageContext";
-import { computed } from "vue";
-// biome-ignore lint/correctness/noUnusedImports: used in <template> only
-import { formatMkDate } from "../../utils/format";
+import { computed, onBeforeUnmount, onMounted, ref } from "vue";
+import {
+    // biome-ignore lint/correctness/noUnusedImports: used in <template> only
+    formatMkDate,
+    getSkopjeDateString,
+    secondsUntilSkopjeMidnight,
+} from "../../utils/format";
 import type { Data } from "./+data";
 
 const data = useData<Data>();
@@ -67,4 +73,30 @@ const pageContext = usePageContext();
 const teaser = computed(() =>
     (data.challenge?.templateTitle ?? "").replace(/\{\{\d+\}\}/g, "…"),
 );
+
+const countdown = ref("…"); // SSR and first client render both show "…" → no hydration mismatch
+const dailyDone = computed(() => Boolean(data.challenge?.completed));
+let countdownTimer: ReturnType<typeof setInterval> | undefined;
+
+function tickCountdown() {
+    // New Skopje day since SSR → reload into the new day's landing (normal CTA).
+    if (getSkopjeDateString() !== data.today) {
+        window.location.reload();
+        return;
+    }
+    const remaining = secondsUntilSkopjeMidnight();
+    const h = Math.floor(remaining / 3600);
+    const m = Math.floor((remaining % 3600) / 60);
+    const s = remaining % 60;
+    countdown.value = [h, m, s]
+        .map((n) => String(n).padStart(2, "0"))
+        .join(":");
+}
+
+onMounted(() => {
+    if (!dailyDone.value) return;
+    tickCountdown();
+    countdownTimer = setInterval(tickCountdown, 1000);
+});
+onBeforeUnmount(() => clearInterval(countdownTimer));
 </script>
