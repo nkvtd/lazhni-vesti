@@ -3,7 +3,7 @@
   <h1 class="font-display text-3xl font-black tracking-tight text-ink">Рангирање</h1>
   <p class="mt-1 text-sm text-ink-soft">Денешен предизвик · {{ formatMkDate(data.today) }}</p>
 
-  <div class="mt-6 inline-flex flex-wrap rounded-lg border-2 border-ink bg-card p-1 shadow-hard-sm" role="tablist" aria-label="Табови за рангирање">
+  <div class="mt-6 flex flex-wrap rounded-lg border-2 border-ink bg-card p-1 shadow-hard-sm" role="tablist" aria-label="Табови за рангирање">
     <button
       type="button"
       role="tab"

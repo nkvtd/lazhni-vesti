@@ -90,11 +90,17 @@
         </div>
       </div>
       <div>
-        <p class="label">Наслови (2–5)</p>
+        <p class="label">Наслови (2–5) · избрани: {{ contestForm.articleIds.length }}</p>
         <ul v-if="eligibleStaged.length" class="max-h-64 space-y-1 overflow-y-auto rounded-md border border-ink/10 p-2">
           <li v-for="a in eligibleStaged" :key="a.id">
             <label class="flex items-start gap-2 text-sm text-ink">
-              <input v-model="contestForm.articleIds" type="checkbox" :value="a.id" class="mt-0.5" />
+              <input
+                v-model="contestForm.articleIds"
+                type="checkbox"
+                :value="a.id"
+                :disabled="!contestForm.articleIds.includes(a.id) && contestForm.articleIds.length >= 5"
+                class="mt-0.5"
+              />
               <span class="min-w-0">
                 <span class="block truncate font-medium">{{ a.originalTitle }}</span>
                 <span class="block text-xs text-ink-soft">{{ a.sourceName }}</span>

@@ -29,6 +29,7 @@ function tzParts(date: Date, timeZone: string): Record<string, string> {
         day: "2-digit",
         hour: "2-digit",
         minute: "2-digit",
+        second: "2-digit",
     }).formatToParts(date)) {
         parts[p.type] = p.value;
     }
@@ -45,4 +46,19 @@ export function formatMkDateTime(iso: string | Date): string {
     const d = typeof iso === "string" ? new Date(iso) : iso;
     const p = tzParts(d, "Europe/Skopje");
     return `${p.day}.${p.month}.${p.year} г., ${p.hour}:${p.minute}`;
+}
+
+/** Current "YYYY-MM-DD" in Europe/Skopje — mirrors the server's getMkDateString (no DB imports). */
+export function getSkopjeDateString(now: Date = new Date()): string {
+    const p = tzParts(now, "Europe/Skopje");
+    return `${p.year}-${p.month}-${p.day}`;
+}
+
+/** Whole seconds until the next midnight in Europe/Skopje. */
+export function secondsUntilSkopjeMidnight(now: Date = new Date()): number {
+    const p = tzParts(now, "Europe/Skopje");
+    return (
+        86400 -
+        (Number(p.hour) * 3600 + Number(p.minute) * 60 + Number(p.second))
+    );
 }

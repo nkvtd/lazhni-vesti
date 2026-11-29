@@ -56,17 +56,19 @@
 
     <section v-if="reality && result" class="card mt-4 p-5">
       <template v-if="technique">
-        <p class="label">Техника</p>
-        <h2 class="font-display text-lg font-bold text-ink">{{ technique.id }}</h2>
-        <p class="mt-1 text-sm text-ink-soft">{{ technique.definition }}</p>
+        <div class="rounded-lg border-2 border-ink bg-accent-soft/60 p-4">
+          <p class="label">Техника</p>
+          <h2 class="font-display text-lg font-black text-ink">{{ technique.id }}</h2>
+          <p class="mt-1 text-sm text-ink-soft">{{ technique.definition }}</p>
 
-        <p class="label mt-3">Како да го препознаеш?</p>
-        <ul class="mt-1 space-y-1 text-sm text-ink-soft">
-          <li v-for="sign in technique.signs" :key="sign" class="flex items-start gap-1.5">
-            <BadgeIcon icon="check" class="mt-0.5 size-4 shrink-0 text-accent" />
-            <span>{{ sign }}</span>
-          </li>
-        </ul>
+          <p class="label mt-3">Како да го препознаеш?</p>
+          <ul class="mt-1 space-y-1 text-sm text-ink-soft">
+            <li v-for="sign in technique.signs" :key="sign" class="flex items-start gap-1.5">
+              <BadgeIcon icon="check" class="mt-0.5 size-4 shrink-0 text-accent" />
+              <span>{{ sign }}</span>
+            </li>
+          </ul>
+        </div>
       </template>
 
       <p class="label mt-3">Во денешната вест:</p>
@@ -76,9 +78,10 @@
         :href="challenge.sourceUrl"
         target="_blank"
         rel="noopener noreferrer"
-        class="mt-2 inline-block text-sm font-medium text-accent hover:text-accent-strong"
+        class="mt-2 inline-flex items-center gap-1.5 font-bold text-accent underline decoration-2 underline-offset-4 hover:text-accent-strong break-all"
       >
         Извор: {{ challenge.sourceName }}
+        <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" class="size-3.5 shrink-0" aria-hidden="true"><path d="M15 3h6v6" /><path d="M10 14 21 3" /><path d="M18 13v6a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h6" /></svg>
       </a>
     </section>
 

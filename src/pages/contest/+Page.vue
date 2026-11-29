@@ -17,7 +17,7 @@
           →
           {{ formatMkDateTime(data.contest.endsAtIso) }}
         </p>
-        <p class="mt-2 text-sm font-medium text-ink">3–4 наслови · брзинско решавање · +15s казна за грешка</p>
+        <p class="mt-2 text-sm font-medium text-ink">{{ data.contest.roundsCount }} наслови · брзинско решавање · +15s казна за грешка</p>
       </div>
 
       <div v-if="!run" class="card mt-4 p-5">
