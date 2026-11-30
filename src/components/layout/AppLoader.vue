@@ -1,7 +1,7 @@
 <template>
   <div
     v-if="visible"
-    class="fixed inset-0 z-[100] flex flex-col items-center justify-center gap-5 bg-paper transition-opacity duration-300"
+    class="pointer-events-none fixed inset-0 z-[100] flex flex-col items-center justify-center gap-5 bg-paper transition-opacity duration-300"
     :class="{ 'pointer-events-none opacity-0': fading }"
     role="status"
     aria-label="Се вчитува играта…"
