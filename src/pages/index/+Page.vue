@@ -13,7 +13,7 @@
     </div>
 
     <template v-if="data.challenge && !data.challenge.completed">
-      <a href="/play" class="btn btn-primary text-lg sm:text-xl px-10 py-3.5">Играј денешниот предизвик</a>
+      <a href="/play" class="btn btn-primary text-lg sm:text-xl px-10 py-3.5">Играј го денешниот предизвик</a>
       <p class="text-[11px] text-ink-soft">850 поени на почеток · погоди ги скриените зборови</p>
     </template>
     <template v-else-if="data.challenge?.completed">
