@@ -55,6 +55,8 @@
             <div v-if="!challenge.completed && activeBlankObj" class="mt-5 rounded-md border-2 border-ink/15 bg-card p-3">
               <p class="text-sm italic text-ink-soft">„{{ activeBlankObj.hint }}“</p>
 
+              <p v-if="activeBlankObj.options" class="mt-2 text-xs font-bold text-accent-strong">Избери од опциите — пишувањето е оневозможено за овој збор.</p>
+
               <div v-if="activeBlankObj.options" class="mt-3 flex flex-wrap gap-2">
                 <button
                   v-for="opt in activeBlankObj.options"
@@ -73,12 +75,13 @@
 
             <div v-if="!challenge.completed" class="mt-5 flex flex-wrap items-center justify-between gap-2 border-t-2 border-ink/10 pt-4">
               <p class="text-xs font-bold text-ink-soft">
-                Напишете го зборот и притиснете <kbd class="rounded-md border-2 border-ink bg-card px-1 font-sans shadow-hard-sm">Enter</kbd> · решени {{ solvedCount }}/{{ challenge.blanks.length }}
+                <template v-if="activeBlankObj?.options">Избери една од опциите подолу · решени {{ solvedCount }}/{{ challenge.blanks.length }}</template>
+                <template v-else>Напишете го зборот и притиснете <kbd class="rounded-md border-2 border-ink bg-card px-1 font-sans shadow-hard-sm">Enter</kbd> · решени {{ solvedCount }}/{{ challenge.blanks.length }}</template>
               </p>
               <div class="flex flex-wrap gap-2">
                 <button type="button" class="btn btn-secondary btn-sm" :disabled="isBusy || !canRevealLetter" @click="onRevealLetter">Откриј буква −40</button>
                 <button v-if="activeBlankObj?.hasDecoys" type="button" class="btn btn-secondary btn-sm" :disabled="isBusy || !canUnlockOptions" @click="onUnlockOptions(false)">4 опции −80</button>
-                <button type="button" class="btn btn-primary btn-sm" :disabled="isBusy || activeBlank === null" @click="submitActive">Погоди</button>
+                <button type="button" class="btn btn-primary btn-sm" :disabled="isBusy || activeBlank === null || Boolean(activeBlankObj?.options)" @click="submitActive">Погоди</button>
               </div>
             </div>
 
@@ -268,7 +271,7 @@ function onOptionGuess(option: string) {
 }
 
 function submitActive() {
-    if (activeBlank.value === null) return;
+    if (activeBlank.value === null || activeBlankObj.value?.options) return;
     const input = document.querySelector<HTMLInputElement>(
         `input[data-blank-index="${activeBlank.value}"]`,
     );
