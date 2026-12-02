@@ -305,6 +305,17 @@ function validateExtras(): string | null {
         if (filled > 0 && filled < 3) {
             return `Збор ${i + 1}: пополнете ги сите три мамци или ниту еден.`;
         }
+        const answer = blanks.value[i].answer.trim();
+        if (
+            answer &&
+            blanks.value[i].decoys.some(
+                (d) =>
+                    d.trim() &&
+                    (/\s/.test(d.trim()) || d.trim().length !== answer.length),
+            )
+        ) {
+            return `Мамците за збор ${i + 1} мораат да имаат ист број на букви како одговорот.`;
+        }
     }
     const filledSummaries = realitySummaries.value.filter((s) =>
         s.trim(),

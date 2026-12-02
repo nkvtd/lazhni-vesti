@@ -30,10 +30,12 @@
         enterkeyhint="done"
         spellcheck="false"
         :disabled="disabled"
+        :readonly="Boolean(blank.options)"
         :aria-label="`Збор ${blank.index + 1}`"
         :data-blank-index="blank.index"
-        class="absolute inset-0 h-full w-full cursor-text opacity-0"
-        @keydown.enter.prevent="emit('guess', value.trim())"
+        class="absolute inset-0 h-full w-full opacity-0"
+        :class="blank.options ? 'cursor-pointer' : 'cursor-text'"
+        @keydown.enter.prevent="onEnterKey"
         @focus="focused = true; emit('focus', blank.index)"
         @blur="focused = false"
       />
@@ -62,6 +64,10 @@ const shaking = ref(false);
 const popping = ref(false);
 let shakeTimer: ReturnType<typeof setTimeout> | undefined;
 let popTimer: ReturnType<typeof setTimeout> | undefined;
+
+function onEnterKey() {
+    if (!blank.options) emit("guess", value.value.trim());
+}
 
 function revealedCharAt(position: number): string | undefined {
     return blank.revealedLetters.find((l) => l.position === position)?.char;
@@ -118,6 +124,13 @@ watch(
             clearTimeout(shakeTimer);
             shakeTimer = setTimeout(() => (shaking.value = false), 500);
         }
+    },
+);
+
+watch(
+    () => blank.options,
+    (options) => {
+        if (options) value.value = "";
     },
 );
 
