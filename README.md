@@ -8,7 +8,7 @@
   </p>
 
   <p align="center">
-    Inspired by Wordle and built around real, bizarre, and seemingly unbelievable headlines from Macedonian news portals — featuring daily challenges, a 12-month archive heatmap, streaks, badges, leaderboards, and a Time Machine recovery mechanic.
+    Inspired by Wordle and built around real, bizarre, and seemingly unbelievable headlines from Macedonian news portals — featuring daily challenges, a weekly speed contest, a 12-month archive heatmap, streaks, badges, career ranks, leaderboards, and a Time Machine recovery mechanic.
   </p>
 
   <p align="center">
@@ -43,10 +43,11 @@
 - [Tech Stack](#tech-stack)
 - [Architecture \& Pipeline](#architecture--pipeline)
 - [Gameplay \& Gamification](#gameplay--gamification)
-  - [Scoring \& Single-Word Blanks](#scoring--single-word-blanks)
+  - [Scoring \& Two-Phase Loop](#scoring--two-phase-loop)
+  - [Weekly Contest](#weekly-contest)
   - [Guest Play \& Account Sync](#guest-play--account-sync)
   - [Archive, Heatmap \& Time Machine](#archive-heatmap--time-machine)
-  - [Badges \& Leaderboards](#badges--leaderboards)
+  - [Badges, Ranks \& Leaderboards](#badges-ranks--leaderboards)
 - [Editorial Pipeline \& Admin Panel](#editorial-pipeline--admin-panel)
 - [Routes \& RPC Surface](#routes--rpc-surface)
   - [Pages (Vike SSR)](#pages-vike-ssr)
@@ -65,22 +66,24 @@
 
 ## Overview
 
-**„Лажни вести?“** (`lazhni-vesti`) turns absurd, real Macedonian news headlines into a daily word-guessing game. Every day at midnight (`Europe/Skopje`), a new curated headline goes live with 2–3 key single words hidden behind inline blanks (`{{0}}`, `{{1}}`, etc.). Players decipher the missing words before their score hits zero, unlocking satirical hints along the way and revealing the original headline and source link once the round concludes.
+**„Лажни вести?“** (`lazhni-vesti`) turns absurd, real Macedonian news headlines into a daily word-guessing game. Every day at midnight (`Europe/Skopje`), a new curated headline goes live with 2–3 key single words hidden behind inline blanks (`{{0}}`, `{{1}}`, etc.). The daily round is a two-phase loop: first players decipher the missing words inside inline Wordle tiles (Phase 1, starting at 850 points), then — after a win — logged-in players pick the factually accurate summary out of four neutral options to unlock a media-literacy mini-lesson (Phase 2, +150 bonus, 1000 points per day).
 
-Under the hood, the application is a full-stack TypeScript SSR app built on **Vike**, **Vue 3**, **Hono**, **Telefunc**, **Better Auth**, and **Drizzle ORM** backed by **PostgreSQL 18**. An automated RSS scraper pulls candidate headlines into a moderation queue, where editors can use an integrated LLM assistant to draft blanks and satirical hints before scheduling immutable daily challenges.
+Under the hood, the application is a full-stack TypeScript SSR app built on **Vike**, **Vue 3**, **Hono**, **Telefunc**, **Better Auth**, and **Drizzle ORM** backed by **PostgreSQL 18**. An automated RSS scraper pulls candidate headlines plus their article bodies into a moderation queue, where editors can use an integrated LLM assistant to draft blanks, length-matched decoys, a spoiler-free event context, and the four-summary reality check before scheduling immutable daily challenges and weekly contests.
 
 ---
 
 ## Key Features
 
-- **Daily Headline Challenges (`Europe/Skopje`):** One global puzzle per day rotating at Skopje midnight, with server-side answer masking so unrevealed words, hints, and source URLs never leak to the client.
-- **Instant Guest Play with Verified Sync:** Unregistered players can start immediately with progress saved in `localStorage`. Signing up or logging in on the same day automatically migrates and server-verifies their session into PostgreSQL.
-- **12-Month Archive & Activity Heatmap:** A 52-week GitHub/LeetCode-style activity grid and chronological archive for replaying up to a year of past headlines in Free Play or Time Machine mode.
+- **Two-Phase Daily Loop (`Europe/Skopje`):** Phase 1 (`/play`) starts at **850** points; Phase 2 (`/debrief`) adds a **+150** media-literacy check for winner accounts, for a daily maximum of **1000**. Server-side masking keeps unrevealed words, hints, and source URLs off the client.
+- **Inline Wordle Gameplay with Lifelines:** Missing words are typed directly into inline letter tiles with exact / misplaced / absent feedback. Players get a free satirical hint, a free `„Што се случи?“` context panel, a `Откриј буква` lifeline (**-40**), and a `4 опции` lifeline (**-80**, wrong pick **-30**). After three wrong attempts on a blank, the options unlock automatically at no cost (server-verified).
+- **Instant Guest Play with Verified Sync:** Unregistered players can start immediately with progress saved in `localStorage`. Signing up or logging in on the same day automatically migrates and server-verifies their session into PostgreSQL — on any route.
+- **Weekly Speed Contest (`/contest`):** A logged-in contest over 2–5 headlines under a server-enforced time limit (default 600s), with +15s penalty per wrong guess and standings ordered by score, then time plus penalty.
+- **12-Month Archive & Activity Heatmap:** A 52-week GitHub/LeetCode-style activity grid (today included) and a chronological archive list (today excluded) for replaying up to a year of past headlines in Free Play or Time Machine mode.
 - **Time Machine Recovery:** Players can spend `1,500` accumulated points (up to `2` times per Skopje calendar month) to replay a missed archive date and repair a broken streak or earn credit toward a monthly badge.
-- **Streak & Monthly Badges:** Automatic awards for `7`, `30`, and `100` consecutive winning days, plus monthly `"Месечен Шампион (YYYY-MM)"` badges for `15+` wins in a calendar month.
-- **Daily & All-Time Leaderboards:** Top-50 daily rankings (score descending, completion time tie-breaker, excluding free play) and top-50 all-time rankings with earned badge icons.
-- **Automated RSS Aggregator & AI-Assisted Admin Panel:** A 6-hour background scraper filters Macedonian news feeds by keyword into a staging queue, paired with an admin dashboard supporting full CRUD, search, LLM-generated blank/hint proposals, and transactional publishing.
-- **Concurrency-Safe Backend:** Registered gameplay writes are serialized inside PostgreSQL transactions with row-level `FOR UPDATE` locking, future-date access is blocked at both route and RPC layers, and database unique constraints enforce idempotency.
+- **Streaks, Badges & Career Ranks:** Automatic streak badges at `7`, `30`, and `100` days, monthly `"Месечен Шампион (YYYY-MM)"` badges for `15+` wins, plus v2 badges (`Факт-чекер`, `Без помош`, `Неделен херој`, `Шампион на неделата`). Career ranks are derived live from `totalPoints`.
+- **Three-Tab Leaderboard:** Daily (`Денес`), weekly (`Оваа недела`), and all-time (`Севкупно`) top-50 rankings with badge icons and career-rank chips.
+- **Automated RSS Aggregator & AI-Assisted Admin Panel:** A 6-hour background scraper resolves aggregator links to their original source portals, extracts article bodies, and stages keyword-matched articles. The admin dashboard supports full CRUD, search, LLM proposals (blanks + length-matched decoys + four-summary reality check), transactional publishing, and a weekly contest builder.
+- **Concurrency-Safe Backend:** Registered gameplay, lifelines, Phase 2, guest sync, and contest moves are serialized inside PostgreSQL transactions with row-level `FOR UPDATE` locking; future-date access is blocked at both route and RPC layers, and database unique constraints enforce idempotency.
 
 ---
 
@@ -89,12 +92,12 @@ Under the hood, the application is a full-stack TypeScript SSR app built on **Vi
 | Category | Technology | Role in `lazhni-vesti` |
 | :--- | :--- | :--- |
 | **SSR & Routing** | Vike, `vike-vue` | Filesystem routing, SSR `+data.ts` loaders, `+guard.ts` access guards, and hydration. |
-| **Frontend UI** | Vue 3 (Composition API), Tailwind CSS v4 | Reactive game board, archive heatmap, modals, and newsprint/brutalist design tokens (`Bitter` + `Inter`). |
+| **Frontend UI** | Vue 3 (Composition API), Tailwind CSS v4 | Reactive game board, inline Wordle tiles, archive heatmap, modals, and newsprint/brutalist design tokens (`Bitter` + `Inter`). |
 | **HTTP Server** | Hono, `@vikejs/hono`, `@universal-middleware/core` | Request pipeline for DI middleware, Better Auth session resolution, Telefunc RPCs, and Vike SSR. |
 | **RPC Layer** | Telefunc | Type-safe client-to-server mutations (`/_telefunc`) with `Abort` error bubbling. |
 | **Database & ORM** | PostgreSQL 18, Drizzle ORM, `postgres.js` | Relational storage (`timestamptz`), HMR-safe singleton pool, transactional locks, and SQL migrations. |
 | **Authentication** | Better Auth (Drizzle PG Adapter) | Email/password, custom player fields (`role`, `totalPoints`, streaks), and auto-generated handles. |
-| **AI / LLM** | OpenAI SDK (`openai`) | Connects to OpenAI-compatible inference (`gpt-6-luna`, `30s` timeout) to propose single-word blanks and satirical hints. |
+| **AI / LLM** | OpenAI SDK (`openai`) | Connects to OpenAI-compatible inference (`gpt-6-luna`, `30s` timeout) grounded on the article body to propose single-word blanks, length-matched decoys, event context, a technique tag, and the four-summary reality check. |
 | **Code Quality** | Biome, TypeScript | Unified linting, formatting, and strict static type checking. |
 | **Deployment** | Docker, GitHub Actions, GHCR | Multi-stage production builds pushed to `ghcr.io/nkvtd/lazhni-vesti:latest` and orchestrated via Docker Compose. |
 
@@ -106,14 +109,16 @@ Under the hood, the application is a full-stack TypeScript SSR app built on **Vi
 ┌───────────────────────────────────────────────────────────────────────────┐
 │                      Editorial & Content Pipeline                         │
 │          RSS / JSON Feeds  ──►  ScraperService (6h cron + 10s timeout)    │
+│              Resolve source portal URLs ──► extract article text          │
 │                                        │                                  │
 │                                        ▼                                  │
-│                              staged_articles (DB)                         │
+│                    staged_articles (DB, excerpt + articleBody)            │
 │                                        │                                  │
 │  Admin Panel (/admin) + LlmService (gpt-6-luna, 30s timeout)              │
+│    blanks + length-matched decoys + eventContext + realityCheck (4)       │
 │                                        │  Transactional Publish           │
 │                                        ▼                                  │
-│                              daily_challenges (Immutable)                 │
+│                    daily_challenges (Immutable)  +  weekly_contests       │
 └───────────────────────────────────────────────────────────────────────────┘
                                          │
                                          ▼
@@ -131,6 +136,7 @@ Under the hood, the application is a full-stack TypeScript SSR app built on **Vi
 │  PostgreSQL 18 + Drizzle ORM                                              │
 │  • Auth:         user, session, account, verification                     │
 │  • Content:      staged_articles, daily_challenges                        │
+│  • Contests:     weekly_contests, contest_entries                         │
 │  • Gameplay:     game_sessions (unique user_id + challenge_id)            │
 │  • Gamification: badges (unique name), user_badges, time_machine_logs     │
 └───────────────────────────────────────────────────────────────────────────┘
@@ -140,36 +146,50 @@ Under the hood, the application is a full-stack TypeScript SSR app built on **Vi
 
 ## Gameplay & Gamification
 
-### Scoring & Single-Word Blanks
+### Scoring & Two-Phase Loop
 - Each hidden slot (`{{0}}`, `{{1}}`, …) represents **one independent word** (never a multi-word phrase). `normalizeSingleWord()` trims, lowercases, strips punctuation, and rejects internal whitespace.
-- Every round starts at **`1,000` points** (`MAX_SCORE`):
-  - **Wrong guess:** `-50` points (`WRONG_PENALTY`).
-  - **Satirical hint:** `-250` points (`HINT_PENALTY`), available only while `score > 250`.
-  - **Floor:** `0` points.
-- **Completion:** Solving all blanks with `score > 0` wins the round (`won: true`); hitting `0` points ends the round as a loss (`won: false`). In both cases, the server reveals `originalTitle`, `sourceUrl`, and all answers for the summary modal and clipboard share.
+- **Phase 1 (`/play`) starts at `850` points** (`PHASE1_MAX_SCORE`):
+  - **The round's first wrong guess is free (`0`);** every subsequent miss (on any blank) costs **`-30`** (`WRONG_PENALTY`).
+  - **`Откриј буква` (`-40`):** reveals the first unrevealed character of the active blank.
+  - **`4 опции` (`-80`):** shows the answer plus 3 decoys. A wrong option pick costs `-30`, is stored in `eliminatedOptions`, and is struck out and disabled.
+  - **Free auto-assist:** after `3` wrong attempts on the same blank, `4 опции` unlocks automatically at `0` cost (server-verified in `usedLifelines.freeAssists`).
+  - **Free satirical hint** (`HINT_PENALTY = 0`) and an optional spoiler-free `„Што се случи?“` event context. When a blank's options are active, its input becomes `readonly` (still clickable to switch blanks) and the UI asks the player to choose an option instead of typing.
+  - **Inline Wordle feedback:** each wrong guess paints the tiles `exact` (teal), `misplaced` (amber), or `absent` (muted).
+  - **Floor:** `0` points. Solving all blanks with `score > 0` wins; hitting `0` ends the round as a loss.
+- **Phase 2 (`/debrief` and `/debrief/@date`):** logged-in only, requires a won, non-free-play round. The player picks the factual summary from **4 neutral summaries** (Variant B); a correct pick adds **`+150`** (`PHASE2_BONUS`) to the session score and to `user.totalPoints` (daily max **`1000`**), then reveals the correct index, the media-literacy technique lesson (7-technique catalog), the source link, and community stats. A correct answer awards **`Факт-чекер`**.
+
+### Weekly Contest
+- `/contest` is a logged-in weekly speed contest over **2–5 headlines**. Each round starts at `850` points and uses the same lifelines.
+- The server enforces `durationSeconds` (default `600`) capped at the contest's `endsAt`; the client anchors its countdown to `serverNowIso` and reloads once on expiry.
+- Wrong guesses add **`+15s`** each. Standings order by `score DESC`, then `elapsed + penaltySeconds ASC`.
+- When the contest ends, #1 (with `score > 0`) receives **`Шампион на неделата`**.
 
 ### Guest Play & Account Sync
-- Guests play statelessly by sending their client `anonState` to `onSubmitGuess` / `onUnlockHint` and persisting progress in `localStorage` (`lv_anon_YYYY-MM-DD`).
-- When a player signs up or logs in on the same day, `useGameSession` calls `onSyncAnonymousSession`, which re-verifies every solved word against the database answers on the server before inserting into `game_sessions` and awarding points/streaks inside a transaction.
+- Guests play statelessly by sending their client `anonState` to `onSubmitGuess`, `onRevealLetter`, and `onUnlockOptions`, and persist progress in `localStorage` (`lv_anon_YYYY-MM-DD`, including revealed letter chars, eliminated options, free assists, and Phase 2 state).
+- Global sync lives in `+Layout.vue`: on any route, when a logged-in user has a `lv_anon_<today>` key, it calls `onSyncAnonymousSession`, re-verifies every solved word, revealed letter, paid option, auto-assist, and eliminated decoy on the server inside a transaction, clears the key, and reloads. Corrupted JSON is cleared; network errors keep the key for retry.
 - New accounts without a custom display name receive a generated Macedonian handle (e.g. `Sumliv-Machor-42`, `Brza-Mechka-99`) via `UsernameGeneratorService`, editable anytime on `/account` (`3–30` characters).
 
 ### Archive, Heatmap & Time Machine
-- `/archive` displays a 52-week `ActivityHeatmap` and a list of up to `371` past challenges (`playDate < today`), fetched in a single batched `Promise.all` query without N+1 round-trips.
-- **Time Machine Eligibility:** An unplayed past date is eligible for Time Machine recovery when the player has `totalPoints >= 1500`, fewer than `2` uses in the current Skopje calendar month, and winning that date either **extends their active consecutive streak** or **falls within the current calendar month**.
+- `/archive` displays a 52-week `ActivityHeatmap` and a chronological list of past challenges. The loader fetches up to `371` rows with `lte(playDate, today)`, so **today is included on the heatmap**; the list itself filters to `playDate < today`.
+- `/archive/@date` redirects today's date to `/play`, returns `404` for future or invalid dates, and loads the selected past challenge.
+- **Time Machine Eligibility:** An unplayed past date is eligible for recovery when the player has `totalPoints >= 1500`, fewer than `2` uses in the current Skopje calendar month, and winning that date either **extends their active streak** or **falls within the current calendar month**.
 - Winning an eligible Time Machine round deducts `1,500` points, awards the round's score, logs the usage in `time_machine_logs`, and recalculates streaks and badges. Losing incurs no Time Machine charge. Ineligible archive dates remain playable in **Free Play** mode without affecting global stats.
 
-### Badges & Leaderboards
-- **Streak Badges:** Automatically awarded at **7**, **30**, and **100** consecutive winning days (`fire`, `trophy`, `crown`).
-- **Monthly Badges:** Automatically created and awarded as `Месечен Шампион (YYYY-MM)` (`calendar`) upon reaching **15+** non-free-play wins in a calendar month.
-- **Leaderboards (`/leaderboard`):** Tabbed view showing today's top `50` daily finishers (non-free-play, ordered by `score DESC, completedAt ASC`) and the top `50` all-time players (`totalPoints DESC, longestStreak DESC`), complete with earned badge icons.
+### Badges, Ranks & Leaderboards
+- **Streak Badges:** `7 дена по ред` (`fire`), `30 дена по ред` (`trophy`), `100 дена по ред` (`crown`).
+- **Monthly Badges:** `Месечен Шампион (YYYY-MM)` (`calendar`) upon reaching **15+** non-free-play wins in a calendar month.
+- **V2 Badges:** `Факт-чекер` (`check`), `Без помош` (`shield`, win with no lifelines or auto-assists), `Неделен херој` (`medal`, 5+ wins in the current Skopje week), `Шампион на неделата` (`crown`, weekly contest winner).
+- **Career Ranks (`src/utils/ranks.ts`):** derived live from `user.totalPoints` — *Приправник* `0` → *Теренски репортер* `1000` → *Дежурен уредник* `3000` → *Главен уредник* `7000` → *Медиумски магнат* `15000`. Not stored in the database.
+- **Leaderboards (`/leaderboard`):** three tabs — `Денес` (today's non-free-play top `50`, `score DESC, completedAt ASC`), `Оваа недела` (weekly points and win count), and `Севкупно` (`totalPoints DESC, longestStreak DESC` with career-rank chips) — all with earned badge icons.
 
 ---
 
 ## Editorial Pipeline & Admin Panel
 
-1. **Automated Scraping (`ScraperService`):** Runs every `6` hours in production (and on demand via **"Повлечи вести"** in `/admin`). Polls configured RSS/JSON feeds (default: `https://time.mk/rss/hronika`) with a `10s` timeout, cleans XML/CDATA and trailing suffixes, matches against curated Macedonian keywords, and batch-inserts new articles into `staged_articles` (`onConflictDoNothing` on `source_url`).
-2. **Staged Queue & AI Assist (`/admin`):** Role-guarded (`role === "admin"`). Editors can search pending articles (`originalTitle`, `sourceName`, `matchedKeywords`), manually add or edit articles, delete with two-step confirmation, or click **"Генерирај AI шаблон"** to have `LlmService` select 2–3 single words and write satirical hints.
-3. **Immutable Publishing:** Clicking **"Објави предизвик"** validates the date and single-word blanks, then runs a transaction marking the staged row `"approved"` and inserting into `daily_challenges`. Published challenges are listed under the read-only upcoming schedule and cannot be overwritten.
+1. **Automated Scraping (`ScraperService`):** Runs every `6` hours in production (and on demand via **"Повлечи вести"** in `/admin`). Polls configured Macedonian news RSS/JSON feeds with a `10s` timeout, cleans XML/CDATA and trailing suffixes, matches against curated Macedonian keywords, resolves aggregator redirect links to their original source portals, and enriches matched items with concurrency `3`: extracts `articleBody` (`≥ 250` chars, up to `3500`, skipping social hosts and static assets) and keeps `articleExcerpt` from `<description>`. Batch-inserts into `staged_articles` (`onConflictDoNothing` on `source_url`).
+2. **Staged Queue & AI Assist (`/admin`):** Role-guarded (`role === "admin"`). Editors can search pending articles (`originalTitle`, `sourceName`, `matchedKeywords`), manually add or edit articles, delete with two-step confirmation, or click **"Генерирај AI шаблон"** to have `LlmService` select 2–3 single words and write satirical hints. The LLM is grounded on `articleBody` (falling back to `articleExcerpt`), must return 3 unique decoys with **exactly the answer's letter count** (prompt + filter + one corrective retry), a leak-checked `eventContext`, a validated `techniqueId`, and four neutral `realityCheck.summaries` with `correctIndex 0..3`.
+3. **Immutable Publishing:** Clicking **"Објави предизвик"** validates the date, single-word blanks, the four-summary reality check, and — in the editor — that every decoy is a single word with the same trimmed length as its answer, then runs a transaction marking the staged row `"approved"` and inserting into `daily_challenges`. Published challenges are listed under the read-only upcoming schedule and cannot be overwritten.
+4. **Weekly Contest Builder:** The same admin panel creates `weekly_contests` from **2–5** staged articles with valid proposals; timestamps are converted to ISO on the client before submission.
 
 ---
 
@@ -179,22 +199,29 @@ Under the hood, the application is a full-stack TypeScript SSR app built on **Vi
 
 | Route | Guard | Description |
 | :--- | :--- | :--- |
-| `/` | Public | Today's Daily Challenge (`Europe/Skopje`), rules rail, and player score / guest CTA rail. |
-| `/archive` | Public | 12-month Activity Heatmap and chronological list of past challenges. |
-| `/archive/@date` | Public (`YYYY-MM-DD`, past only) | Play a specific past challenge in Time Machine or Free Play mode (`today` redirects to `/`; future dates return `404`). |
-| `/leaderboard` | Public | Daily and All-Time top-50 leaderboards with badge icons. |
-| `/login` | Public | Email/password sign-in via Better Auth. |
-| `/signup` | Public | Account registration with automatic Macedonian handle generation. |
-| `/account` | Authenticated | Player stats, inline username editor, earned badges, Time Machine monthly quota, and sign-out. |
-| `/admin` | `role === "admin"` | Staged article queue, manual/RSS ingestion, AI template generator, challenge publisher, and upcoming schedule. |
+| `/` | Public | Landing page: date, masked teaser, `„Играј го денешниот предизвик“` CTA, streak/points chips, completed state with a live countdown to Skopje midnight, and a Phase 2 CTA. |
+| `/play` | Public | Daily Phase 1 game with inline Wordle tiles, hints, lifelines, and the score rail. |
+| `/debrief` | Authenticated + won + non-free-play | Phase 2 reality check for today, with the media-literacy mini-lesson and community stats. |
+| `/debrief/@date` | Authenticated + won + non-free-play (`YYYY-MM-DD`, past only) | Phase 2 for a past archive date (`today` redirects to `/debrief`; future dates return `404`). |
+| `/contest` | Public (playing requires auth) | Weekly speed-decoding contest and standings. |
+| `/archive` | Public | 52-week Activity Heatmap (today included) and the chronological list of past challenges (today excluded). |
+| `/archive/@date` | Public (`YYYY-MM-DD`, past only) | Play a past challenge in Time Machine or Free Play mode (`today` redirects to `/play`; future dates return `404`). |
+| `/leaderboard` | Public | Three-tab leaderboard: `Денес`, `Оваа недела`, `Севкупно`. |
+| `/account` | Authenticated | Career rank, name edit, password change, badges, Time Machine quota, `„Моето знаење“` learned techniques, and the `„Оваа недела“` strip. |
+| `/admin` | `role === "admin"` | Staged article queue, manual/RSS ingestion, AI proposals, challenge publisher, upcoming schedule, and the weekly contest builder. |
+| `/login` | Public | Email/password sign-in via Better Auth; authenticated users are redirected to `/account`; supports `?redirect=`. |
+| `/signup` | Public | Registration with automatic Macedonian handle generation; authenticated users are redirected to `/account`; supports `?redirect=`. |
+| `_error` | — | Error boundary page (403, 404, 500). |
 
 ### Telefunc RPCs (`/_telefunc`)
 
 | Module | Functions | Access |
 | :--- | :--- | :--- |
-| `src/pages/index/Game.telefunc.ts` | `onSubmitGuess`, `onUnlockHint`, `onSyncAnonymousSession` | Public (sync requires auth) |
+| `src/pages/index/Game.telefunc.ts` | `onSubmitGuess`, `onRevealLetter`, `onUnlockOptions`, `onSubmitRealityCheck`, `onGetCommunityStats`, `onSyncAnonymousSession` | Public (Phase 2 and guest sync require auth) |
+| `src/pages/contest/Contest.telefunc.ts` | `onStartContest`, `onContestGuess`, `onContestRevealLetter`, `onContestUnlockOptions` | Authenticated |
+| ↳ | `onGetContestStandings` | Public |
 | `src/pages/account/Account.telefunc.ts` | `onUpdateUsername` | Authenticated |
-| `src/pages/admin/Admin.telefunc.ts` | `onTriggerScrape`, `onSearchStagedArticles`, `onCreateStagedArticle`, `onUpdateStagedArticle`, `onDeleteStagedArticle`, `onGenerateAiProposal`, `onPublishChallenge` | Admin (`role === "admin"`) |
+| `src/pages/admin/Admin.telefunc.ts` | `onTriggerScrape`, `onSearchStagedArticles`, `onCreateStagedArticle`, `onUpdateStagedArticle`, `onDeleteStagedArticle`, `onGenerateAiProposal`, `onPublishChallenge`, `onCreateWeeklyContest` | Admin (`role === "admin"`) |
 
 ---
 
@@ -221,19 +248,28 @@ cp .env.example .env
 ```
 
 ```ini
-# PostgreSQL connection string (required)
-DATABASE_URL=postgresql://postgres:password@localhost:5432/lazhni_vesti
+# --- Shared (Dev & Prod) ---
+PORT=3000
+POSTGRES_USER=postgres
+POSTGRES_PASSWORD=postgres
+POSTGRES_DB=lv-db
+POSTGRES_PORT=5432
 
-# Better Auth secret and base URL (required)
-BETTER_AUTH_SECRET=your-random-secret
+BETTER_AUTH_SECRET=dev-secret-please-change-me-in-production
+OPENAI_API_KEY=
+
+# Optional OAuth
+GITHUB_CLIENT_ID=
+GITHUB_CLIENT_SECRET=
+
+# --- Local Development (`docker compose up -d postgres` + `npm run dev`) ---
+NODE_ENV=development
+DATABASE_URL=postgresql://postgres:postgres@localhost:5432/lv-db
 BETTER_AUTH_URL=http://localhost:3000
 
-# OpenCode / OpenAI API key for AI headline proposals in /admin (required for AI assist)
-OPENAI_API_KEY=your-opencode-api-key
-
-# Optional GitHub OAuth credentials
-# GITHUB_CLIENT_ID=
-# GITHUB_CLIENT_SECRET=
+# --- Production Overrides (`docker compose up -d`) ---
+# NODE_ENV=production
+# BETTER_AUTH_URL=https://lazhnivesti.mk
 ```
 
 ### 3. Start PostgreSQL & Run Migrations
@@ -259,6 +295,8 @@ To access `/admin`, register an account, open Drizzle Studio (`npm run drizzle:s
 | Script | Description |
 | :--- | :--- |
 | `npm run dev` | Start the Vike + Hono development server with HMR. |
+| `npm run build` | Build the production Vike bundle. |
+| `npm run preview` | Build and preview the production app locally. |
 | `npx tsc --noEmit` | Run strict TypeScript type checking across the project. |
 | `npm run lint` | Run Biome lint and formatting checks on `src/`. |
 | `npm run lint:fix` | Auto-fix Biome lint issues in `src/`. |
@@ -296,31 +334,34 @@ lazhni-vesti/
 │   ├── components/
 │   │   ├── admin/                    # ChallengeEditorModal, StagedArticleRow
 │   │   ├── archive/                  # ActivityHeatmap (52-week grid)
-│   │   ├── game/                     # GamePlay, HeadlineBoard, WordBlankSlot, ScoreHud, GameSummaryModal, AnonSyncBanner
-│   │   ├── layout/                   # Navbar, Footer
+│   │   ├── game/                     # AnonSyncBanner, BehindTheHeadline, GamePlay, GameSummaryModal, HeadlineBoard, ScoreHud, WordBlankSlot
+│   │   ├── layout/                   # AppLoader (boot splash), Navbar, Footer
 │   │   └── ui/                       # BadgeIcon
 │   ├── composables/
-│   │   └── useGameSession.ts         # Reactive game state (hybrid DB + localStorage)
+│   │   └── useGameSession.ts         # Reactive Phase 1 state (hybrid DB + localStorage)
 │   ├── database/
 │   │   ├── migrations/               # Drizzle Kit SQL migrations
 │   │   └── drizzle/
 │   │       ├── db.ts                 # HMR-safe singleton pool + Db, Tx, DbOrTx types
 │   │       ├── relations.ts          # Drizzle relational definitions
-│   │       ├── schema/               # auth, articles, gameplay, gamification tables
-│   │       └── queries/              # challenges, gameplay, gamification, leaderboard, staging, util
-│   ├── pages/                        # Vike filesystem routes (+guard.ts, +data.ts, +Page.vue, *.telefunc.ts)
+│   │       ├── schema/               # auth, articles, contests, gameplay, gamification tables
+│   │       └── queries/              # challenges, contests, gameplay, gamification, leaderboard, staging, util
+│   ├── pages/                        # index, play, debrief, contest, archive, leaderboard, account, admin, login, signup, _error
 │   ├── server/
 │   │   ├── services/                 # ScraperService, LlmService, UsernameGeneratorService, singleton container
+│   │   ├── load.ts                   # Native .env loader
+│   │   ├── env.ts                    # Environment dictionary export
 │   │   ├── better-auth.ts            # Better Auth config & username hook
 │   │   ├── better-auth-handler.ts    # Session middleware & /api/auth/** handler
 │   │   ├── hono.ts                   # Hono middleware & Vike integration
+│   │   ├── services-middleware.ts    # Injects singletons into request context
 │   │   └── telefunc-handler.ts       # /_telefunc RPC handler
-│   └── utils/                        # error.ts, format.ts
+│   └── utils/                        # error.ts, format.ts, mediaLiteracy.ts, ranks.ts, score.ts
 ├── +server.ts                        # Vike server entry & production startup hook
 ├── Dockerfile                        # Multi-stage production container build
 ├── docker-compose.yml                # lv-app + lv-postgres orchestration
 ├── biome.json                        # Biome configuration
 ├── drizzle.config.ts                 # Drizzle Kit configuration
 ├── global.d.ts                       # Vike, Universal & Telefunc context types
-├── vite.config.ts                    # Vite plugins (Vike, Vue, Tailwind v4, Telefunc)
+└── vite.config.ts                    # Vite plugins (Vike, Vue, Tailwind v4, Telefunc)
 ```
