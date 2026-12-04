@@ -1,5 +1,5 @@
 <template>
-  <div v-if="open" class="fixed inset-0 z-50 flex items-start justify-center overflow-y-auto bg-ink/40 p-4" @click.self="requestClose">
+  <div v-if="open" class="fixed inset-0 z-50 flex items-start justify-center overflow-y-auto bg-[#1c1b18]/40 p-4" @click.self="requestClose">
     <div role="dialog" aria-modal="true" aria-labelledby="challenge-editor-title" class="card my-8 w-full max-w-2xl p-5 sm:p-6">
       <h2 id="challenge-editor-title" class="font-display text-xl font-bold">{{ article ? "Уреди вест" : "Нова вест" }}</h2>
 

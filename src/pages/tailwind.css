@@ -1,5 +1,7 @@
 @import "tailwindcss";
 
+@custom-variant dark (&:where(.dark, .dark *));
+
 @theme {
     --color-paper: #f8f1e4;
     --color-card: #fffdf7;
@@ -76,17 +78,35 @@
     }
 }
 
+.dark {
+    --color-paper: #1a1714;
+    --color-card: #241f1b;
+    --color-ink: #f5efe6;
+    --color-ink-soft: #a89e90;
+    --color-accent: #14b8a6;
+    --color-accent-strong: #2dd4bf;
+    --color-accent-soft: #123f38;
+    --color-wrong: #d95f4c;
+    --shadow-hard: 4px 4px 0 0 #000;
+    --shadow-hard-sm: 2px 2px 0 0 #000;
+}
+html.dark {
+    color-scheme: dark;
+}
+
 @layer base {
+    :root {
+        --lv-dot: rgb(28 27 24 / 0.045);
+    }
+    .dark {
+        --lv-dot: rgb(245 239 230 / 0.05);
+    }
     html {
         background-color: var(--color-paper);
-        scrollbar-gutter: stable;
     }
     body {
         @apply m-0 font-sans text-ink antialiased;
-        background-image: radial-gradient(
-            rgb(28 27 24 / 0.045) 1px,
-            transparent 1px
-        );
+        background-image: radial-gradient(var(--lv-dot) 1px, transparent 1px);
         background-size: 22px 22px;
     }
     :focus-visible {
@@ -109,6 +129,9 @@
     }
     .btn-primary {
         @apply bg-accent text-white hover:bg-accent-strong;
+    }
+    .dark .btn-primary {
+        color: #1c1b18;
     }
     .btn-secondary {
         @apply bg-card text-ink hover:bg-accent-soft;

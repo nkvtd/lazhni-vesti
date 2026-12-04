@@ -2,7 +2,7 @@
   <template v-if="blank.solved || blank.revealedAnswer">
     <sup class="mr-0.5 align-super text-[10px] font-bold text-accent-strong" aria-hidden="true">{{ blank.index + 1 }}</sup>
     <span
-      class="mx-0.5 inline-flex items-center rounded-md border-2 border-ink bg-accent px-2.5 py-0.5 font-bold text-white shadow-hard-sm"
+      class="mx-0.5 inline-flex items-center rounded-md border-2 border-ink bg-accent px-2.5 py-0.5 font-bold text-white shadow-hard-sm dark:text-[#1c1b18]"
       :class="popping ? 'animate-pop' : ''"
       :aria-label="`Збор ${blank.index + 1}, решен`"
     >{{ blank.revealedAnswer }}</span>
@@ -97,12 +97,13 @@ function tileClass(i: number): string {
             : "border-ink/30 bg-card text-transparent";
     }
     if (revealedCharAt(i))
-        return "border-ink bg-accent text-white shadow-hard-sm";
+        return "border-ink bg-accent text-white shadow-hard-sm dark:text-[#1c1b18]";
     if (blank.letterFeedback && i < blank.letterFeedback.length) {
         const status = blank.letterFeedback[i].status;
-        if (status === "exact") return "border-ink bg-accent text-white";
+        if (status === "exact")
+            return "border-ink bg-accent text-white dark:text-[#1c1b18]";
         if (status === "misplaced")
-            return "border-ink bg-amber-400 text-[#1c1b18]";
+            return "border-[#1c1b18] bg-amber-400 text-[#1c1b18]";
         return "border-ink bg-ink/15 text-ink-soft";
     }
     if (focused.value && i === 0)

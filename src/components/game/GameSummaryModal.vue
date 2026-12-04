@@ -1,11 +1,11 @@
 <template>
-  <div class="fixed inset-0 z-50 flex items-start justify-center overflow-y-auto bg-ink/40 p-4 sm:items-center" @click.self="$emit('close')">
+  <div class="fixed inset-0 z-50 flex items-start justify-center overflow-y-auto bg-[#1c1b18]/40 p-4 sm:items-center" @click.self="$emit('close')">
     <div role="dialog" aria-modal="true" aria-labelledby="game-summary-title" class="card my-auto w-full max-w-sm overflow-hidden">
-      <div class="border-b-2 border-ink px-6 py-4 text-center" :class="challenge.won ? 'bg-accent text-white' : 'bg-ink text-paper'">
+      <div class="border-b-2 border-ink px-6 py-4 text-center" :class="challenge.won ? 'bg-accent text-white dark:text-[#1c1b18]' : 'bg-[#1c1b18] text-[#f8f1e4]'">
         <h2 id="game-summary-title" class="font-display text-2xl font-black">
           {{ challenge.won ? "Го погодивте насловот!" : isArchive ? "Крај на архивскиот предизвик" : "Крај на дневниот предизвик" }}
         </h2>
-        <p class="mt-1 font-display text-4xl font-black tabular-nums" :class="challenge.won ? 'text-amber-300' : 'text-amber-400'">{{ challenge.score }}<span class="ml-1 font-sans text-sm font-normal opacity-80">/1000</span></p>
+        <p class="mt-1 font-display text-4xl font-black tabular-nums" :class="challenge.won ? 'text-amber-300 dark:text-[#1c1b18]' : 'text-amber-400'">{{ challenge.score }}<span class="ml-1 font-sans text-sm font-normal opacity-80">/1000</span></p>
       </div>
 
       <div class="p-6">

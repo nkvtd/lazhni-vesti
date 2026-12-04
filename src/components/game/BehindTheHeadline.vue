@@ -42,7 +42,7 @@
         v-if="result"
         role="status"
         class="mt-3 rounded-md border-2 border-ink px-3 py-2 text-sm font-bold text-white"
-        :class="result.correct ? 'bg-accent' : 'bg-wrong'"
+        :class="result.correct ? 'bg-accent text-white dark:text-[#1c1b18]' : 'bg-wrong text-white dark:text-[#1c1b18]'"
       >
         {{ result.correct ? "Точно! +150 поени." : "Не е точниот опис — вистинскиот е обележан. +0" }}
       </p>
@@ -101,7 +101,7 @@
       <div class="mt-4 flex flex-wrap items-center justify-between gap-2">
         <span
           v-if="(pageContext.user?.currentStreak ?? 0) > 0"
-          class="chip border-ink bg-amber-400 text-[#1c1b18]"
+          class="chip border-[#1c1b18] bg-amber-400 text-[#1c1b18]"
         >
           <BadgeIcon icon="fire" class="size-3.5" />
           {{ pageContext.user?.currentStreak }} дена
@@ -179,9 +179,10 @@ const assistedIndices = computed(
 
 function optionClass(i: number) {
     if (!result.value) return "btn-secondary";
-    if (i === correctIndex.value) return "border-accent bg-accent text-white";
+    if (i === correctIndex.value)
+        return "border-accent bg-accent text-white dark:text-[#1c1b18]";
     if (i === result.value.picked) {
-        return "border-wrong bg-wrong/10 text-wrong hover:bg-wrong/10";
+        return "border-wrong bg-wrong/10 text-wrong hover:bg-wrong/10 dark:text-[#ee8d7d]";
     }
     return "btn-secondary opacity-70";
 }

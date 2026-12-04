@@ -9,7 +9,7 @@
       role="tab"
       :aria-selected="activeTab === 'daily'"
       class="rounded-md border-2 px-3 py-1.5 text-sm font-bold"
-      :class="activeTab === 'daily' ? 'border-ink bg-ink text-paper' : 'border-transparent text-ink-soft hover:text-ink'"
+      :class="activeTab === 'daily' ? 'border-ink bg-[#1c1b18] text-[#f8f1e4]' : 'border-transparent text-ink-soft hover:text-ink'"
       @click="activeTab = 'daily'"
     >
       Денес
@@ -19,7 +19,7 @@
       role="tab"
       :aria-selected="activeTab === 'weekly'"
       class="rounded-md border-2 px-3 py-1.5 text-sm font-bold"
-      :class="activeTab === 'weekly' ? 'border-ink bg-ink text-paper' : 'border-transparent text-ink-soft hover:text-ink'"
+      :class="activeTab === 'weekly' ? 'border-ink bg-[#1c1b18] text-[#f8f1e4]' : 'border-transparent text-ink-soft hover:text-ink'"
       @click="activeTab = 'weekly'"
     >
       Оваа недела
@@ -29,7 +29,7 @@
       role="tab"
       :aria-selected="activeTab === 'allTime'"
       class="rounded-md border-2 px-3 py-1.5 text-sm font-bold"
-      :class="activeTab === 'allTime' ? 'border-ink bg-ink text-paper' : 'border-transparent text-ink-soft hover:text-ink'"
+      :class="activeTab === 'allTime' ? 'border-ink bg-[#1c1b18] text-[#f8f1e4]' : 'border-transparent text-ink-soft hover:text-ink'"
       @click="activeTab = 'allTime'"
     >
       Севкупно
@@ -49,11 +49,11 @@
           <span class="flex min-w-0 items-center gap-2.5">
             <span class="flex size-6 shrink-0 items-center justify-center rounded-md text-xs font-bold" :class="rankClass(index)">{{ index + 1 }}</span>
             <span class="truncate text-sm font-bold text-ink">{{ row.username }}</span>
-            <span v-if="row.userId === pageContext.user?.id" class="chip shrink-0 border-ink bg-accent text-white">Вие</span>
+            <span v-if="row.userId === pageContext.user?.id" class="chip shrink-0 border-ink bg-accent text-white dark:text-[#1c1b18]">Вие</span>
             <span
               v-for="b in row.badges"
               :key="b.name"
-              class="inline-flex size-5 shrink-0 items-center justify-center rounded-full border border-ink/25 bg-amber-100 text-amber-700"
+              class="inline-flex size-5 shrink-0 items-center justify-center rounded-full border border-ink/25 bg-amber-100 text-amber-700 dark:bg-amber-900/40 dark:text-amber-300"
               :title="b.name"
               :aria-label="b.name"
             >
@@ -61,7 +61,7 @@
             </span>
           </span>
           <span class="flex shrink-0 items-center gap-2 text-xs text-ink-soft">
-            <span class="chip border-ink bg-amber-400 font-bold text-ink"><span class="font-display tabular-nums">{{ row.score }}</span> п.</span>
+            <span class="chip border-[#1c1b18] bg-amber-400 font-bold text-[#1c1b18]"><span class="font-display tabular-nums">{{ row.score }}</span> п.</span>
             <span class="hidden sm:inline">{{ row.wrongGuessesCount }} грешки · {{ row.lifelinesUsedCount }} помош(и)</span>
           </span>
         </li>
@@ -82,11 +82,11 @@
         <span class="flex min-w-0 items-center gap-2.5">
           <span class="flex size-6 shrink-0 items-center justify-center rounded-md text-xs font-bold" :class="rankClass(index)">{{ index + 1 }}</span>
           <span class="truncate text-sm font-bold text-ink">{{ row.username }}</span>
-          <span v-if="row.userId === pageContext.user?.id" class="chip shrink-0 border-ink bg-accent text-white">Вие</span>
+          <span v-if="row.userId === pageContext.user?.id" class="chip shrink-0 border-ink bg-accent text-white dark:text-[#1c1b18]">Вие</span>
           <span
             v-for="b in row.badges"
             :key="b.name"
-            class="inline-flex size-5 shrink-0 items-center justify-center rounded-full border border-ink/25 bg-amber-100 text-amber-700"
+            class="inline-flex size-5 shrink-0 items-center justify-center rounded-full border border-ink/25 bg-amber-100 text-amber-700 dark:bg-amber-900/40 dark:text-amber-300"
             :title="b.name"
             :aria-label="b.name"
           >
@@ -94,7 +94,7 @@
           </span>
         </span>
         <span class="flex shrink-0 items-center gap-2">
-          <span class="chip border-ink bg-amber-400 font-bold text-ink"><span class="font-display tabular-nums">{{ row.weeklyPoints }}</span> п.</span>
+          <span class="chip border-[#1c1b18] bg-amber-400 font-bold text-[#1c1b18]"><span class="font-display tabular-nums">{{ row.weeklyPoints }}</span> п.</span>
           <span class="chip">{{ row.wins }} {{ row.wins === 1 ? "победа" : "победи" }}</span>
         </span>
       </li>
@@ -113,12 +113,12 @@
         <span class="flex min-w-0 items-center gap-2.5">
           <span class="flex size-6 shrink-0 items-center justify-center rounded-md text-xs font-bold" :class="rankClass(index)">{{ index + 1 }}</span>
           <span class="truncate text-sm font-bold text-ink">{{ row.username }}</span>
-          <span v-if="row.userId === pageContext.user?.id" class="chip shrink-0 border-ink bg-accent text-white">Вие</span>
+          <span v-if="row.userId === pageContext.user?.id" class="chip shrink-0 border-ink bg-accent text-white dark:text-[#1c1b18]">Вие</span>
           <span class="chip hidden shrink-0 border-ink/20 bg-ink/5 sm:inline-flex" title="Кариерна титула">{{ getCareerRank(row.totalPoints).title }}</span>
           <span
             v-for="b in row.badges"
             :key="b.name"
-            class="inline-flex size-5 shrink-0 items-center justify-center rounded-full border border-ink/25 bg-amber-100 text-amber-700"
+            class="inline-flex size-5 shrink-0 items-center justify-center rounded-full border border-ink/25 bg-amber-100 text-amber-700 dark:bg-amber-900/40 dark:text-amber-300"
             :title="b.name"
             :aria-label="b.name"
           >
@@ -126,7 +126,7 @@
           </span>
         </span>
         <span class="flex shrink-0 items-center gap-2">
-          <span class="chip border-ink bg-amber-400 font-bold text-ink"><span class="font-display tabular-nums">{{ row.totalPoints }}</span> п.</span>
+          <span class="chip border-[#1c1b18] bg-amber-400 font-bold text-[#1c1b18]"><span class="font-display tabular-nums">{{ row.totalPoints }}</span> п.</span>
           <span v-if="row.currentStreak > 0" class="chip text-amber-600">
             <svg
               xmlns="http://www.w3.org/2000/svg"
@@ -169,11 +169,11 @@ const activeTab = ref<"daily" | "weekly" | "allTime">("daily");
 
 function rankClass(index: number): string {
     if (index === 0)
-        return "border-2 border-ink bg-amber-400 text-ink shadow-hard-sm";
+        return "border-2 border-[#1c1b18] bg-amber-400 text-[#1c1b18] shadow-hard-sm";
     if (index === 1)
         return "border-2 border-ink bg-ink/10 text-ink shadow-hard-sm";
     if (index === 2)
-        return "border-2 border-ink bg-orange-300 text-ink shadow-hard-sm";
+        return "border-2 border-[#1c1b18] bg-orange-300 text-[#1c1b18] shadow-hard-sm";
     return "border-transparent text-ink-soft";
 }
 </script>

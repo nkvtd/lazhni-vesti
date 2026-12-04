@@ -2,7 +2,8 @@
   <header ref="headerEl" class="sticky top-0 z-40 border-b-2 border-ink bg-paper">
     <div class="mx-auto flex w-full max-w-[1400px] items-center justify-between gap-3 px-4 py-3">
       <a href="/" class="flex items-center whitespace-nowrap">
-        <img src="/assets/lv_logo.svg" alt="Лажни вести?" class="h-9 w-auto sm:h-10" />
+        <img src="/assets/lv_logo.svg" alt="Лажни вести?" class="h-9 w-auto sm:h-10 dark:hidden" />
+        <img src="/assets/lv_logo-dark.svg" alt="" aria-hidden="true" class="hidden h-9 w-auto sm:h-10 dark:block" />
       </a>
 
       <nav class="hidden items-center gap-1.5 md:flex" aria-label="Главно мени">
@@ -18,10 +19,20 @@
       </nav>
 
       <div class="flex items-center gap-4">
+        <button
+          type="button"
+          class="btn btn-secondary btn-sm hidden md:inline-flex"
+          :aria-label="isDark ? 'Смени на светла тема' : 'Смени на темна тема'"
+          :title="isDark ? 'Смени на светла тема' : 'Смени на темна тема'"
+          @click="toggleTheme"
+        >
+          <svg v-if="isDark" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" class="size-4" aria-hidden="true"><circle cx="12" cy="12" r="4"/><path d="M12 2v2"/><path d="M12 20v2"/><path d="m4.93 4.93 1.41 1.41"/><path d="m17.66 17.66 1.41 1.41"/><path d="M2 12h2"/><path d="M20 12h2"/><path d="m6.34 17.66-1.41 1.41"/><path d="m19.07 4.93-1.41 1.41"/></svg>
+          <svg v-else xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" class="size-4" aria-hidden="true"><path d="M12 3a6 6 0 0 0 9 9 9 9 0 1 1-9-9Z"/></svg>
+        </button>
         <template v-if="pageContext.user">
           <span
             v-if="pageContext.user.currentStreak > 0"
-            class="inline-flex items-center gap-1 rounded-md border-2 border-ink bg-amber-400 px-1.5 py-0.5 text-sm font-bold text-ink shadow-hard-sm"
+            class="inline-flex items-center gap-1 rounded-md border-2 border-[#1c1b18] bg-amber-400 px-1.5 py-0.5 text-sm font-bold text-[#1c1b18] shadow-hard-sm"
             title="Тековна серија"
           >
             <svg
@@ -73,6 +84,16 @@
           <a href="/signup" class="rounded-md px-3 py-2 text-sm font-bold text-ink-soft hover:bg-accent-soft hover:text-ink" @click="menuOpen = false">Регистрација</a>
         </template>
         <a v-else href="/account" class="rounded-md px-3 py-2 text-sm font-bold text-ink-soft hover:bg-accent-soft hover:text-ink" @click="menuOpen = false">Мој профил ({{ pageContext.user.name }})</a>
+        <hr class="my-1 border-ink/10" />
+        <button
+          type="button"
+          class="flex w-full items-center gap-2 rounded-md px-3 py-2 text-sm font-bold text-ink-soft hover:bg-accent-soft hover:text-ink"
+          @click="toggleTheme"
+        >
+          <svg v-if="isDark" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" class="size-4" aria-hidden="true"><circle cx="12" cy="12" r="4"/><path d="M12 2v2"/><path d="M12 20v2"/><path d="m4.93 4.93 1.41 1.41"/><path d="m17.66 17.66 1.41 1.41"/><path d="M2 12h2"/><path d="M20 12h2"/><path d="m6.34 17.66-1.41 1.41"/><path d="m19.07 4.93-1.41 1.41"/></svg>
+          <svg v-else xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" class="size-4" aria-hidden="true"><path d="M12 3a6 6 0 0 0 9 9 9 9 0 1 1-9-9Z"/></svg>
+          {{ isDark ? "Светла тема" : "Темна тема" }}
+        </button>
       </div>
     </nav>
   </header>
@@ -87,6 +108,20 @@ const pageContext = usePageContext();
 
 const menuOpen = ref(false);
 const headerEl = ref<HTMLElement | null>(null);
+const isDark = ref(false);
+
+function toggleTheme() {
+    isDark.value = !isDark.value;
+    document.documentElement.classList.toggle("dark", isDark.value);
+    document
+        .querySelector('meta[name="theme-color"]')
+        ?.setAttribute("content", isDark.value ? "#1a1714" : "#f8f1e4");
+    try {
+        localStorage.setItem("theme", isDark.value ? "dark" : "light");
+    } catch {
+        // private mode
+    }
+}
 
 watch(
     () => pageContext.urlPathname,
@@ -106,6 +141,7 @@ function onDocumentClick(e: MouseEvent) {
 }
 
 onMounted(() => {
+    isDark.value = document.documentElement.classList.contains("dark");
     document.addEventListener("keydown", onKeydown);
     document.addEventListener("click", onDocumentClick);
 });
@@ -123,11 +159,11 @@ const isActive = (href: string) =>
 
 const linkClass = (href: string) =>
     isActive(href)
-        ? "rounded-md border-2 border-ink bg-accent px-2.5 py-0.5 text-sm font-bold text-white shadow-hard-sm"
+        ? "rounded-md border-2 border-ink bg-accent px-2.5 py-0.5 text-sm font-bold text-white shadow-hard-sm dark:text-[#1c1b18]"
         : "rounded-md border-2 border-transparent px-2.5 py-0.5 text-sm font-bold text-ink-soft hover:border-ink/30 hover:text-ink";
 
 const mobileLinkClass = (href: string) =>
     isActive(href)
-        ? "bg-accent text-white"
+        ? "bg-accent text-white dark:text-[#1c1b18]"
         : "text-ink-soft hover:bg-accent-soft hover:text-ink";
 </script>

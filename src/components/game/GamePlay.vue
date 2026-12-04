@@ -8,9 +8,10 @@
     <template v-else>
       <div class="w-full">
         <div class="card overflow-hidden">
-          <div class="flex flex-wrap items-center justify-between gap-2 border-b-2 border-ink bg-ink px-4 py-2.5">
-            <span class="inline-flex items-center rounded-md bg-paper px-1.5 py-1">
-              <img src="/assets/lv_logo.svg" alt="Лажни вести?" class="h-5 w-auto" />
+          <div class="flex flex-wrap items-center justify-between gap-2 border-b-2 border-[#1c1b18] bg-[#1c1b18] px-4 py-2.5">
+            <span class="inline-flex items-center rounded-md bg-[#f8f1e4] px-1.5 py-1 dark:rounded-none dark:bg-transparent dark:p-0">
+              <img src="/assets/lv_logo.svg" alt="Лажни вести?" class="h-5 w-auto dark:hidden" />
+              <img src="/assets/lv_logo-dark.svg" alt="" aria-hidden="true" class="hidden h-5 w-auto dark:block" />
             </span>
             <ScoreHud
               :score="challenge.score"
