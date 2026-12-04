@@ -1,7 +1,7 @@
 <template>
   <div class="flex flex-wrap items-center gap-x-4 gap-y-1">
-    <span class="font-display text-lg font-black tabular-nums text-amber-400 sm:text-xl">{{ score }}<span class="ml-1 font-sans text-[11px] font-normal text-paper/70">п.</span></span>
-    <span class="inline-flex items-center gap-1 text-xs font-bold text-paper/85">
+    <span class="font-display text-lg font-black tabular-nums text-amber-400 sm:text-xl">{{ score }}<span class="ml-1 font-sans text-[11px] font-normal text-[#f8f1e4]/70">п.</span></span>
+    <span class="inline-flex items-center gap-1 text-xs font-bold text-[#f8f1e4]/85">
       <svg
         xmlns="http://www.w3.org/2000/svg"
         viewBox="0 0 24 24"
@@ -18,14 +18,14 @@
       </svg>
       {{ wrongGuesses }}<span class="sr-only">погрешни обиди</span>
     </span>
-    <span class="inline-flex items-center gap-1 text-xs font-bold text-paper/85">
+    <span class="inline-flex items-center gap-1 text-xs font-bold text-[#f8f1e4]/85">
       <span
-        class="inline-flex size-4 items-center justify-center rounded-sm border border-paper/50 text-[10px] font-black"
+        class="inline-flex size-4 items-center justify-center rounded-sm border border-[#f8f1e4]/50 text-[10px] font-black"
         aria-hidden="true"
       >А</span>
       {{ lettersRevealed }}<span class="sr-only">откриени букви</span>
     </span>
-    <span class="rounded-md bg-paper/15 px-1.5 py-0.5 text-xs font-bold text-paper">{{ solvedCount }}/{{ totalBlanks }}</span>
+    <span class="rounded-md bg-[#f8f1e4]/15 px-1.5 py-0.5 text-xs font-bold text-[#f8f1e4]">{{ solvedCount }}/{{ totalBlanks }}</span>
     <span v-if="streak && streak > 0" class="inline-flex items-center gap-1 rounded-md border border-amber-400/60 bg-amber-400/20 px-1.5 py-0.5 text-xs font-bold text-amber-300">
       <svg
         xmlns="http://www.w3.org/2000/svg"

@@ -1,7 +1,8 @@
 <template>
   <div class="mx-auto max-w-sm">
     <div class="flex items-center gap-3">
-      <img src="/assets/lv_logo.svg" alt="" aria-hidden="true" class="h-11 w-auto shrink-0" />
+      <img src="/assets/lv_logo.svg" alt="" aria-hidden="true" class="h-11 w-auto shrink-0 dark:hidden" />
+      <img src="/assets/lv_logo-dark.svg" alt="" aria-hidden="true" class="hidden h-11 w-auto shrink-0 dark:block" />
       <h1 class="font-display text-3xl font-black tracking-tight">Регистрација</h1>
     </div>
     <p class="mt-2 text-sm text-ink-soft">Создадете сметка и зачувајте го секој погоден наслов.</p>

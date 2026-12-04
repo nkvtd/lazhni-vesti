@@ -5,7 +5,7 @@
   <div class="card mt-6 p-5 sm:p-6">
     <div class="flex flex-wrap items-center justify-between gap-3">
       <div class="flex min-w-0 items-center gap-4">
-        <span class="flex size-14 shrink-0 items-center justify-center rounded-xl border-2 border-ink bg-accent font-display text-2xl font-black text-white shadow-hard-sm" aria-hidden="true">{{ data.user.name.charAt(0).toUpperCase() }}</span>
+        <span class="flex size-14 shrink-0 items-center justify-center rounded-xl border-2 border-ink bg-accent font-display text-2xl font-black text-white shadow-hard-sm dark:text-[#1c1b18]" aria-hidden="true">{{ data.user.name.charAt(0).toUpperCase() }}</span>
         <div class="min-w-0 flex-1">
           <template v-if="!editing">
             <div class="flex flex-wrap items-center gap-2">
@@ -28,7 +28,7 @@
           </p>
         </div>
       </div>
-      <button type="button" class="btn btn-sm shrink-0 border-wrong bg-wrong text-white hover:bg-wrong/90" :disabled="signOutBusy" @click="signOut">Одјава</button>
+      <button type="button" class="btn btn-sm shrink-0 border-wrong bg-wrong text-white hover:bg-wrong/90 dark:text-[#1c1b18]" :disabled="signOutBusy" @click="signOut">Одјава</button>
     </div>
     <p v-if="signOutError" role="alert" class="mt-2 text-sm text-wrong">{{ signOutError }}</p>
 
@@ -114,7 +114,7 @@
     <h2 class="border-b-2 border-ink pb-1 font-display text-xl font-bold">Time Machine</h2>
     <div class="mt-3 rounded-xl border-2 border-ink bg-card p-5 shadow-hard-sm">
       <div class="flex items-start gap-3">
-        <span class="flex size-10 shrink-0 items-center justify-center rounded-md border-2 border-ink bg-amber-400 text-ink shadow-hard-sm">
+        <span class="flex size-10 shrink-0 items-center justify-center rounded-md border-2 border-[#1c1b18] bg-amber-400 text-[#1c1b18] shadow-hard-sm">
           <svg
             xmlns="http://www.w3.org/2000/svg"
             viewBox="0 0 24 24"
@@ -145,7 +145,7 @@
   <div class="card mt-8 p-5">
     <div class="flex flex-wrap items-center justify-between gap-2">
       <h2 class="font-display text-xl font-bold">Моето знаење</h2>
-      <span class="chip border-ink bg-accent text-white">{{ data.learnedTechniques.length }} / 7 совладани техники</span>
+      <span class="chip border-ink bg-accent text-white dark:text-[#1c1b18]">{{ data.learnedTechniques.length }} / 7 совладани техники</span>
     </div>
     <div class="mt-3 grid grid-cols-1 gap-2 sm:grid-cols-2">
       <div
@@ -170,7 +170,7 @@
   <div class="card mt-4 p-5">
     <div class="flex flex-wrap items-center justify-between gap-2">
       <h2 class="font-display text-xl font-bold">Оваа недела</h2>
-      <span class="chip border-ink bg-accent text-white">{{ data.weeklyWonDates.length }} / 7 денови</span>
+      <span class="chip border-ink bg-accent text-white dark:text-[#1c1b18]">{{ data.weeklyWonDates.length }} / 7 денови</span>
     </div>
     <div class="mt-3 grid grid-cols-7 gap-1">
       <div v-for="(day, i) in WEEK_DAYS" :key="day" class="flex flex-col items-center gap-1">

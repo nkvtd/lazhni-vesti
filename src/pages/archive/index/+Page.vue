@@ -21,10 +21,10 @@
           <span class="block text-sm font-bold text-ink">{{ formatMkDate(item.playDate) }}</span>
           <span class="block truncate text-xs text-ink-soft">{{ item.sourceName }} · {{ item.blanksCount }} збора</span>
         </span>
-        <span v-if="item.completed && item.usedTimeMachine" class="chip shrink-0 border-ink bg-amber-400 text-ink shadow-hard-sm">Time Machine · {{ item.score }} п.</span>
-        <span v-else-if="item.completed && (item.score ?? 0) > 0" class="chip shrink-0 border-ink bg-accent text-white shadow-hard-sm">Решено · {{ item.score }} п.</span>
+        <span v-if="item.completed && item.usedTimeMachine" class="chip shrink-0 border-[#1c1b18] bg-amber-400 text-[#1c1b18] shadow-hard-sm">Time Machine · {{ item.score }} п.</span>
+        <span v-else-if="item.completed && (item.score ?? 0) > 0" class="chip shrink-0 border-ink bg-accent text-white shadow-hard-sm dark:text-[#1c1b18]">Решено · {{ item.score }} п.</span>
         <span v-else-if="item.completed" class="chip shrink-0">Не е решено · {{ item.score ?? 0 }} п.</span>
-        <span v-else-if="item.canUseTimeMachine" class="chip shrink-0 border-ink bg-amber-400 text-ink shadow-hard-sm">Time Machine</span>
+        <span v-else-if="item.canUseTimeMachine" class="chip shrink-0 border-[#1c1b18] bg-amber-400 text-[#1c1b18] shadow-hard-sm">Time Machine</span>
         <span v-else class="chip shrink-0">Неиграно</span>
       </a>
     </li>

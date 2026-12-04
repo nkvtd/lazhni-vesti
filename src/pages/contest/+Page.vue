@@ -33,11 +33,11 @@
       </div>
 
       <div v-else-if="!finishedRun" class="card mt-4 overflow-hidden">
-        <div class="flex flex-wrap items-center justify-between gap-2 border-b-2 border-ink bg-ink px-4 py-2.5 text-paper">
+        <div class="flex flex-wrap items-center justify-between gap-2 border-b-2 border-[#1c1b18] bg-[#1c1b18] px-4 py-2.5 text-[#f8f1e4]">
           <span class="font-display text-lg font-black tabular-nums" aria-label="Преостанато време">{{ timeLabel }}</span>
           <span class="flex flex-wrap items-center gap-2 text-xs font-bold">
-            <span class="rounded-md border-2 border-paper px-2 py-0.5 tabular-nums">Вкупно: {{ run.totalScore }}</span>
-            <span class="rounded-md border-2 border-paper/40 px-2 py-0.5">
+            <span class="rounded-md border-2 border-[#f8f1e4] px-2 py-0.5 tabular-nums">Вкупно: {{ run.totalScore }}</span>
+            <span class="rounded-md border-2 border-[#f8f1e4]/40 px-2 py-0.5">
               Рунда {{ run.roundIndex + 1 }}/{{ run.totalRounds }} · {{ run.roundScore }} п.
             </span>
           </span>
@@ -147,7 +147,7 @@
         <p v-if="!standings.length" class="mt-4 text-sm text-ink-soft">Сè уште нема резултати за овој натпревар.</p>
         <table v-else class="mt-4 w-full border-2 border-ink bg-card text-sm shadow-hard">
           <thead>
-            <tr class="border-b-2 border-ink bg-ink text-left text-xs uppercase tracking-wide text-paper">
+            <tr class="border-b-2 border-[#1c1b18] bg-[#1c1b18] text-left text-xs uppercase tracking-wide text-[#f8f1e4]">
               <th class="px-3 py-2 font-bold">#</th>
               <th class="px-3 py-2 font-bold">Играч</th>
               <th class="px-3 py-2 text-right font-bold">Поени</th>
@@ -308,21 +308,21 @@ const otherContests = computed(() =>
 
 function pillClass(index: number): string {
     if (index < (run.value?.roundIndex ?? 0)) {
-        return "border-2 border-ink bg-accent text-white";
+        return "border-2 border-ink bg-accent text-white dark:text-[#1c1b18]";
     }
     if (index === run.value?.roundIndex) {
-        return "border-2 border-ink bg-ink text-paper";
+        return "border-2 border-[#1c1b18] bg-[#1c1b18] text-[#f8f1e4]";
     }
     return "border-2 border-ink/20 text-ink-soft";
 }
 
 function rankClass(index: number): string {
     if (index === 0)
-        return "border-2 border-ink bg-amber-400 text-ink shadow-hard-sm";
+        return "border-2 border-[#1c1b18] bg-amber-400 text-[#1c1b18] shadow-hard-sm";
     if (index === 1)
         return "border-2 border-ink bg-ink/10 text-ink shadow-hard-sm";
     if (index === 2)
-        return "border-2 border-ink bg-orange-300 text-ink shadow-hard-sm";
+        return "border-2 border-[#1c1b18] bg-orange-300 text-[#1c1b18] shadow-hard-sm";
     return "border-transparent text-ink-soft";
 }
 
