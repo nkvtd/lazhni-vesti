@@ -21,8 +21,6 @@ services:
         networks:
             - default
             - edge-proxy
-        labels:
-            - "com.centurylinklabs.watchtower.enable=true"
 
     postgres:
         container_name: lv-postgres
