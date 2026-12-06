@@ -58,6 +58,7 @@
   - [2. Configure Environment Variables](#2-configure-environment-variables)
   - [3. Start PostgreSQL \& Run Migrations](#3-start-postgresql--run-migrations)
   - [4. Run in Development Mode](#4-run-in-development-mode)
+  - [Testing](#testing)
   - [Available Scripts](#available-scripts)
 - [Production Deployment](#production-deployment)
 - [Project Structure](#project-structure)
@@ -99,6 +100,7 @@ Under the hood, the application is a full-stack TypeScript SSR app built on **Vi
 | **Authentication** | Better Auth (Drizzle PG Adapter) | Email/password, custom player fields (`role`, `totalPoints`, streaks), and auto-generated handles. |
 | **AI / LLM** | OpenAI SDK (`openai`) | Connects to OpenAI-compatible inference (`gpt-6-luna`, `30s` timeout) grounded on the article body to propose single-word blanks, length-matched decoys, event context, a technique tag, and the four-summary reality check. |
 | **Code Quality** | Biome, TypeScript | Unified linting, formatting, and strict static type checking. |
+| **Testing** | Vitest, `@vitest/coverage-v8` | Two isolated projects — fast unit tests and database-backed integration tests — with v8 coverage. |
 | **Deployment** | Docker, GitHub Actions, GHCR | Multi-stage production builds pushed to `ghcr.io/nkvtd/lazhni-vesti:latest` and orchestrated via Docker Compose. |
 
 ---
@@ -228,7 +230,7 @@ Under the hood, the application is a full-stack TypeScript SSR app built on **Vi
 ## Development Setup
 
 ### Prerequisites
-- **Node.js** `>= 22` / `24`
+- **Node.js** `>= 22.12` (required by Vitest 5; `24` also works)
 - **PostgreSQL 18** (or Docker + Docker Compose)
 
 ### 1. Clone & Install
@@ -266,10 +268,12 @@ GITHUB_CLIENT_SECRET=
 NODE_ENV=development
 DATABASE_URL=postgresql://postgres:postgres@localhost:5432/lv-db
 BETTER_AUTH_URL=http://localhost:3000
+# Optional, only for the integration tests
+TEST_DATABASE_URL=postgresql://postgres:postgres@127.0.0.1:5432/lv-test
 
 # --- Production Overrides (`docker compose up -d`) ---
 # NODE_ENV=production
-# BETTER_AUTH_URL=https://lazhnivesti.mk
+# BETTER_AUTH_URL=https://lv.nkvtd.com
 ```
 
 ### 3. Start PostgreSQL & Run Migrations
@@ -290,6 +294,24 @@ npm run dev
 
 To access `/admin`, register an account, open Drizzle Studio (`npm run drizzle:studio`), and set your user's `role` column to `admin`.
 
+### Testing
+
+The suite runs as two Vitest projects: `unit` covers the pure helpers and query functions with no database (about a second), and `integration` exercises the real Drizzle queries against PostgreSQL plus the Vike `+guard.ts` / `+data.ts` loaders with typed mock page contexts.
+
+```bash
+npm test                 # unit project
+npm run test:watch       # unit project, watch mode
+npm run test:integration # integration project (sequential)
+npm run test:coverage    # unit project with a v8 coverage report
+```
+
+Integration tests:
+- Read `TEST_DATABASE_URL` only — never `DATABASE_URL` — from the shell or `.env`; when it is absent, the database files are reported as skipped.
+- Need an empty, disposable database: `docker exec lv-postgres createdb -U postgres lv-test`, then set `TEST_DATABASE_URL=postgresql://postgres:postgres@127.0.0.1:5432/lv-test` in `.env`.
+- Truncate eight tables before every test (`contest_entries`, `weekly_contests`, `game_sessions`, `time_machine_logs`, `user_badges`, `daily_challenges`, `staged_articles`, `user`) and apply the migrations once per file — never point them at the development database.
+
+Coverage is written to `coverage/` (git-ignored); open `coverage/index.html`.
+
 ### Available Scripts
 
 | Script | Description |
@@ -297,9 +319,13 @@ To access `/admin`, register an account, open Drizzle Studio (`npm run drizzle:s
 | `npm run dev` | Start the Vike + Hono development server with HMR. |
 | `npm run build` | Build the production Vike bundle. |
 | `npm run preview` | Build and preview the production app locally. |
+| `npm test` | Run the unit test project. |
+| `npm run test:watch` | Run the unit test project in watch mode. |
+| `npm run test:integration` | Run the database-backed integration project (sequential). |
+| `npm run test:coverage` | Run the unit tests with a v8 coverage report in `coverage/`. |
 | `npx tsc --noEmit` | Run strict TypeScript type checking across the project. |
-| `npm run lint` | Run Biome lint and formatting checks on `src/`. |
-| `npm run lint:fix` | Auto-fix Biome lint issues in `src/`. |
+| `npm run lint` | Run Biome lint and formatting checks on `src/`, `tests/`, and `vitest.config.ts`. |
+| `npm run lint:fix` | Auto-fix Biome lint issues in `src/`, `tests/`, and `vitest.config.ts`. |
 | `npm run format` | Format the repository with Biome (4-space indentation). |
 | `npm run drizzle:generate` | Generate SQL migrations from `src/database/drizzle/schema/`. |
 | `npm run drizzle:migrate` | Apply pending SQL migrations to PostgreSQL. |
@@ -357,11 +383,15 @@ lazhni-vesti/
 │   │   ├── services-middleware.ts    # Injects singletons into request context
 │   │   └── telefunc-handler.ts       # /_telefunc RPC handler
 │   └── utils/                        # error.ts, format.ts, mediaLiteracy.ts, ranks.ts, score.ts
+├── tests/
+│   ├── unit/                         # Pure helper and query-function tests (no database)
+│   └── integration/                  # Real-Postgres query tests, Vike route tests, shared db helper
 ├── +server.ts                        # Vike server entry & production startup hook
 ├── Dockerfile                        # Multi-stage production container build
 ├── docker-compose.yml                # lv-app + lv-postgres orchestration
 ├── biome.json                        # Biome configuration
 ├── drizzle.config.ts                 # Drizzle Kit configuration
 ├── global.d.ts                       # Vike, Universal & Telefunc context types
-└── vite.config.ts                    # Vite plugins (Vike, Vue, Tailwind v4, Telefunc)
+├── vite.config.ts                    # Vite plugins (Vike, Vue, Tailwind v4, Telefunc)
+└── vitest.config.ts                  # Vitest projects (unit, integration) + v8 coverage
 ```
