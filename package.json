@@ -32,7 +32,7 @@
         "drizzle-orm": "^0.45.4",
         "hono": "^4.13.14",
         "openai": "^7.47.0",
-        "postgres": "^3.4.9",
+        "postgres": "^4.2.0",
         "telefunc": "^0.3.0",
         "vike": "^0.4.268",
         "vike-vue": "^0.9.16",
